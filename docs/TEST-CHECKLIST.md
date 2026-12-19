@@ -77,5 +77,12 @@ Run these tests only with sample accounts and test data.
 - [ ] Members cannot access the ledger summary endpoint.
 - [ ] Ledger balances include only POSTED transactions and opening balances.
 
-## Not yet implemented
-Ledger reversals, configurable contribution-type administration, configurable policy/approval thresholds, account recovery, Drive evidence uploads, automated backups, full reporting, end-to-end Apps Script runtime tests and independent security review remain outstanding before live use.
+## Not yet implemented / required before live use
+- [ ] Strong password hashing and durable session architecture.
+- [ ] Configurable loan interest/fees, eligibility, welfare rules and high-value approval thresholds.
+- [ ] Receipt/evidence uploads and downloadable receipts.
+- [ ] Account recovery and member notifications.
+- [ ] Detailed date-filtered reports and exports; recurring deductions.
+- [ ] Official bank integration, if the bank supports an approved interface.
+- [ ] End-to-end Apps Script runtime, concurrency and recovery tests.
+- [ ] Independent security review and actual deployment validation.
