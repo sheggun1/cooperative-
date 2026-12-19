@@ -30,7 +30,7 @@ function gasApp() {
     getSheetByName(n){return this.sheets.get(n)||null;}
     insertSheet(n){const s=new Sheet(n);this.sheets.set(n,s);return s;}
   }
-  const context = {
+  const context = {sentEmails:[],
     console,
     Date, Math, JSON, String, Number, Boolean, Object, Array, RegExp, Error,
     PropertiesService:{getScriptProperties(){return {getProperty:k=>properties.get(k)||null,setProperty:(k,v)=>properties.set(k,String(v)),deleteProperty:k=>properties.delete(k)};}},
@@ -43,6 +43,7 @@ function gasApp() {
       computeDigest(algo,value){return Array.from(crypto.createHash('sha256').update(String(value)).digest(),b=>b>127?b-256:b);}
     },
     ContentService:{MimeType:{JSON:'application/json'},createTextOutput(content){return {content,setMimeType(){return this;},getContent(){return this.content;}};}},
+    MailApp:{sendEmail(message){context.sentEmails.push(message);}},
     Logger:{log(){}}
   };
   vm.runInNewContext(fs.readFileSync('backend/Code.gs','utf8'),context,{filename:'Code.gs'});
@@ -204,4 +205,23 @@ test('Apps Script mock: in-app notifications are private to their intended membe
   assert.equal(app.post('markNotificationRead',{notificationId:approval.notificationId},admin.token).ok,false);
   assert.equal(app.post('markNotificationRead',{notificationId:approval.notificationId},member.token).ok,true);
   assert.equal(app.post('myNotifications',{},member.token).data.find(n=>n.notificationId===approval.notificationId).read,true);
+});
+
+
+test('Apps Script mock: password recovery emails a one-time code and revokes existing sessions', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const first=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'}).data;
+  const request=app.post('requestPasswordReset',{email:'admin@example.test'});
+  assert.equal(request.ok,true);
+  assert.equal(app.context.sentEmails.length,1);
+  const emailBody=app.context.sentEmails[0].body;
+  const code=(emailBody.match(/code is ([A-Z0-9]{8})/)||[])[1];
+  assert.ok(code);
+  const changed=app.post('completePasswordReset',{email:'admin@example.test',code,newPassword:'BrandNewPassword789!'});
+  assert.equal(changed.ok,true);
+  assert.equal(app.post('me',{},first.token).ok,false);
+  assert.equal(app.post('login',{email:'admin@example.test',password:'BrandNewPassword789!'}).ok,true);
 });
