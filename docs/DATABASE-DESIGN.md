@@ -25,3 +25,6 @@ Offline requests are queued in IndexedDB with UUID idempotency keys. The server 
 ## Current implementation notes
 
 Membership records include approval status and Google subject identifier. Requests retain bank references, committee reviewer, final approver, disbursement actor, approved amount and linked ledger transaction ID. Transfers retain both paired transaction IDs. The current schema is created/migrated by `setupDatabase()` without deleting existing rows. Do not manually rename headers.
+
+
+**Migration safety:** `setupDatabase()` appends missing columns to existing sheets. Record insertion reads the actual header row and writes values in that order, so existing column order remains valid after an additive migration. Existing rows are not cleared or rewritten.
