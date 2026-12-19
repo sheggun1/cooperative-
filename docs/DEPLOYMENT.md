@@ -64,3 +64,10 @@ If the initial administrator account exists but its password is not accepted, do
 7. Sign in with the new password.
 
 The reset function is a manual Apps Script editor function; it is not exposed as a public API action. If validation fails, it does not clear the temporary properties. Never put the password in GitHub, source code, logs, or chat. This reset does not alter member, ledger, contribution, or transaction records.
+
+
+## Mail and database recovery authorisation
+
+For password reset emails, run `authorizeMailApp()` once from the Apps Script editor as the script owner and approve the requested MailApp permission. Email delivery remains subject to the owner's Google account and Apps Script daily quotas.
+
+To restore a Google Sheets backup, do not change the database ID casually. First verify the backup spreadsheet in Drive. Set `RESTORE_BACKUP_FILE_ID` to that exact spreadsheet ID in Script Properties, then run `restoreDatabaseFromBackup()` manually as the Apps Script project owner. The function creates a pre-restore copy of the current database and checks the expected sheet/column schema before switching. Perform a test restore using a disposable copy before relying on this procedure for real recovery.
