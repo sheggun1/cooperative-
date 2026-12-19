@@ -1,0 +1,105 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+function gasApp() {
+  const properties = new Map(), cache = new Map(), books = new Map();
+  let nextId = 0;
+  class Range {
+    constructor(sheet,row,col,rows=1,cols=1){Object.assign(this,{sheet,row,col,rows,cols});}
+    getValues(){return Array.from({length:this.rows},(_,ri)=>Array.from({length:this.cols},(_,ci)=>(this.sheet.data[this.row-1+ri]||[])[this.col-1+ci]??''));}
+    setValues(values){values.forEach((r,ri)=>r.forEach((v,ci)=>{const y=this.row-1+ri,x=this.col-1+ci;while(this.sheet.data.length<=y)this.sheet.data.push([]);while(this.sheet.data[y].length<=x)this.sheet.data[y].push('');this.sheet.data[y][x]=v;}));return this;}
+    getValue(){return this.getValues()[0][0];}
+    setValue(v){this.setValues([[v]]);return this;}
+  }
+  class Sheet {
+    constructor(name){this.name=name;this.data=[];}
+    getLastRow(){return this.data.length;}
+    getLastColumn(){return this.data[0]?.length||0;}
+    appendRow(row){this.data.push(row.slice());}
+    getRange(r,c,n=1,m=1){return new Range(this,r,c,n,m);}
+    getDataRange(){return new Range(this,1,1,Math.max(1,this.getLastRow()),Math.max(1,this.getLastColumn()));}
+    setFrozenRows(){}
+  }
+  class Spreadsheet {
+    constructor(id){this.id=id;this.sheets=new Map();}
+    getId(){return this.id;}
+    getUrl(){return 'https://sheets.test/'+this.id;}
+    getSheetByName(n){return this.sheets.get(n)||null;}
+    insertSheet(n){const s=new Sheet(n);this.sheets.set(n,s);return s;}
+  }
+  const context = {
+    console,
+    Date, Math, JSON, String, Number, Boolean, Object, Array, RegExp, Error,
+    PropertiesService:{getScriptProperties(){return {getProperty:k=>properties.get(k)||null,setProperty:(k,v)=>properties.set(k,String(v)),deleteProperty:k=>properties.delete(k)};}},
+    CacheService:{getScriptCache(){return {get:k=>cache.get(k)||null,put:(k,v)=>cache.set(k,String(v)),remove:k=>cache.delete(k)};}},
+    LockService:{getScriptLock(){return {waitLock(){},releaseLock(){}};}},
+    SpreadsheetApp:{create(){const id='sheet-'+(++nextId);const s=new Spreadsheet(id);books.set(id,s);return s;},openById(id){const s=books.get(id);if(!s)throw Error('Unknown spreadsheet '+id);return s;}},
+    Utilities:{
+      DigestAlgorithm:{SHA_256:'SHA-256'},
+      getUuid(){return 'uuid-'+(++nextId)+'-'+crypto.randomBytes(4).toString('hex');},
+      computeDigest(algo,value){return Array.from(crypto.createHash('sha256').update(String(value)).digest(),b=>b>127?b-256:b);}
+    },
+    ContentService:{MimeType:{JSON:'application/json'},createTextOutput(content){return {content,setMimeType(){return this;},getContent(){return this.content;}};}},
+    Logger:{log(){}}
+  };
+  vm.runInNewContext(fs.readFileSync('backend/Code.gs','utf8'),context,{filename:'Code.gs'});
+  context.setupDatabase();
+  return {
+    context,
+    setProperty:(k,v)=>properties.set(k,v),
+    post(action,data={},token=''){const out=context.doPost({postData:{contents:JSON.stringify({action,data,token})}});return JSON.parse(out.getContent());}
+  };
+}
+
+test('Apps Script mock: registration stays pending until Super Administrator approval', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'});
+  assert.equal(admin.ok,true);
+  const registration=app.post('register',{fullName:'Test Member',email:'member@example.test',phone:'08000000000',password:'MemberPassword123!'});
+  assert.equal(registration.ok,true);
+  assert.equal(registration.data.status,'PENDING');
+  const blocked=app.post('login',{email:'member@example.test',password:'MemberPassword123!'});
+  assert.equal(blocked.ok,false);
+  const members=app.post('adminListMembers',{},admin.data.token);
+  assert.equal(members.ok,true);
+  const member=members.data.find(x=>x.email==='member@example.test');
+  assert.ok(member);
+  const approval=app.post('adminReviewMembership',{memberId:member.memberId,decision:'APPROVE'},admin.data.token);
+  assert.equal(approval.ok,true);
+  const login=app.post('login',{email:'member@example.test',password:'MemberPassword123!'});
+  assert.equal(login.ok,true);
+  assert.deepEqual(Array.from(login.data.profile.roles),['MEMBER']);
+  assert.equal(Object.hasOwn(login.data.summary,'cooperativeSummary'),false);
+  assert.equal(app.post('ledgerSummary',{},login.data.token).ok,false);
+  assert.equal(app.post('adminListMembers',{},login.data.token).ok,false);
+});
+
+test('Apps Script mock: offline request retries are idempotent and altered payloads are rejected', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'});
+  const member=app.post('register',{fullName:'Test Member',email:'member@example.test',password:'MemberPassword123!'});
+  const list=app.post('adminListMembers',{},admin.data.token);
+  const record=list.data.find(x=>x.email==='member@example.test');
+  app.post('adminReviewMembership',{memberId:record.memberId,decision:'APPROVE'},admin.data.token);
+  const login=app.post('login',{email:'member@example.test',password:'MemberPassword123!'});
+  const request={id:'offline-uuid-1',action:'contribution',amount:2500,category:'Monthly savings',note:'April',createdAt:'2026-12-19T00:00:00.000Z'};
+  const first=app.post('submitRequest',request,login.data.token);
+  const retry=app.post('submitRequest',request,login.data.token);
+  assert.equal(first.ok,true);
+  assert.equal(retry.ok,true);
+  assert.equal(first.data.requestId,retry.data.requestId);
+  const altered=app.post('submitRequest',{...request,note:'Changed'},login.data.token);
+  assert.equal(altered.ok,false);
+  assert.match(altered.error,/already used for a different request/);
+  const own=app.post('myRequests',{},login.data.token);
+  assert.equal(own.data.length,1);
+});
