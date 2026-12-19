@@ -136,9 +136,11 @@ function submit_(token,d){
   } finally {lock.releaseLock();}
 }
 
+function checkRegistrationThrottle_(email){const cache=CacheService.getScriptCache(),key='registration-attempt:'+hash_(email,'registration'),count=Number(cache.get(key)||0);if(count>=5)throw Error('Too many registration attempts for this email. Please try again later.');cache.put(key,String(count+1),3600);}
 function register_(d){
   const name=String(d.fullName||'').trim(),email=String(d.email||'').trim().toLowerCase(),phone=String(d.phone||'').trim(),password=String(d.password||'');
   if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error('Enter your full name and a valid email address.');
+  checkRegistrationThrottle_(email);
   if(password.length<12)throw Error('Password must contain at least 12 characters.');
   const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
@@ -159,7 +161,7 @@ function googleLogin_(d){
   if(response.getResponseCode()!==200)throw Error('Google sign-in could not be verified.');
   const claims=JSON.parse(response.getContentText());
   if(claims.aud!==clientId||!['accounts.google.com','https://accounts.google.com'].includes(claims.iss)||Number(claims.exp)*1000<=Date.now()||claims.email_verified!=='true'||!claims.sub||!claims.email)throw Error('Google account verification failed.');
-  const email=String(claims.email).toLowerCase(),sub=String(claims.sub),lock=LockService.getScriptLock();lock.waitLock(20000);
+  const email=String(claims.email).toLowerCase(),sub=String(claims.sub);checkRegistrationThrottle_(email);const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     let u=rows_('Users').find(x=>x.googleSub===sub);
     if(!u){
