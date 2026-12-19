@@ -1,0 +1,43 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+const html = fs.readFileSync('index.html', 'utf8');
+const app = fs.readFileSync('assets/js/app.js', 'utf8');
+const css = fs.readFileSync('assets/css/app.css', 'utf8');
+const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+const worker = fs.readFileSync('service-worker.js', 'utf8');
+const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
+
+test('every frontend JavaScript DOM selector has a matching HTML element', () => {
+  const ids = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(m => m[1]));
+  const selectors = [...new Set([...app.matchAll(/\\$\\(['"]#([^'"]+)['"]\\)/g)].map(m => m[1]))];
+  assert.ok(selectors.length >= 40, 'expected dashboard and workflow controls to be present');
+  for (const id of selectors) assert.ok(ids.has(id), 'missing HTML element #' + id);
+});
+
+test('workflow data-entry uses the accessible in-app dialog instead of browser prompts', () => {
+  assert.match(html, /<dialog id="inputDialog"/);
+  assert.match(html, /id="inputDialogValue"/);
+  assert.match(app, /async function ask\\(message\\)/);
+  assert.match(app, /await ask\\(/);
+  assert.doesNotMatch(app.replace('google.accounts.id.prompt()', ''), /\\bprompt\\s*\\(/);
+  assert.match(css, /\\.input-dialog::backdrop/);
+});
+
+test('PWA manifest has a named install icon and offline shell caches it', () => {
+  assert.equal(manifest.name, 'Staff Cooperative Portal');
+  assert.ok(manifest.icons.some(icon => icon.src === 'assets/icons/cooperative.svg'));
+  assert.match(worker, /coop-shell-v6/);
+  assert.match(worker, /assets\\/icons\\/cooperative\\.svg/);
+  assert.ok(fs.existsSync('assets/icons/cooperative.svg'));
+});
+
+test('Vercel static hosting config has baseline security headers and config cache protection', () => {
+  assert.equal(vercel.cleanUrls, true);
+  const allHeaders = vercel.headers.flatMap(rule => rule.headers);
+  for (const key of ['X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy']) {
+    assert.ok(allHeaders.some(header => header.key === key), 'missing header ' + key);
+  }
+  assert.ok(vercel.headers.some(rule => rule.source === '/assets/js/config.js' && rule.headers.some(h => h.key === 'Cache-Control' && h.value === 'no-store')));
+});
