@@ -550,7 +550,7 @@ function financialReport_(token,d){
   d=d||{};const from=String(d.from||''),to=String(d.to||'');
   const validDate=s=>!s||/^\d{4}-\d{2}-\d{2}$/.test(s);
   if(!validDate(from)||!validDate(to)||(from&&to&&from>to))throw Error('Choose a valid report date range.');
-  const all=rows_('Transactions').filter(t=>t.status==='POSTED');
+  const all=rows_('Transactions').filter(t=>t.status==='POSTED'),members=rows_('Members');
   const day=t=>String(t.createdAt||'').slice(0,10);
   const inPeriod=t=>(!from||day(t)>=from)&&(!to||day(t)<=to);
   const before=t=>!!from&&day(t)<from;
@@ -561,8 +561,17 @@ function financialReport_(token,d){
     const debits=period.filter(t=>t.direction==='OUT').reduce((s,t)=>s+Number(t.amount||0),0);
     return {ledger:l.ledgerName,openingBalance:opening,credits,debits,balance:opening+credits-debits,transactionCount:period.length};
   });
-  const transactions=all.filter(inPeriod).slice(-1000).reverse().map(t=>({date:day(t),ledger:t.ledger,direction:t.direction,amount:Number(t.amount||0),category:t.category||'',reference:t.reference||''}));
-  return {from,to,summaries,transactions};
+  const periodTransactions=all.filter(inPeriod);
+  const transactions=periodTransactions.slice(-1000).reverse().map(t=>({date:day(t),ledger:t.ledger,direction:t.direction,amount:Number(t.amount||0),category:t.category||'',reference:t.reference||''}));
+  const contributionGroups={};
+  periodTransactions.filter(t=>t.ledger===LEDGER_NAMES[0]&&t.memberId).forEach(t=>{
+    const id=String(t.memberId);if(!contributionGroups[id]){const m=members.find(x=>x.memberId===id)||{};contributionGroups[id]={memberName:m.fullName||'Member',credits:0,debits:0,transactionCount:0};}
+    const g=contributionGroups[id];if(t.direction==='IN')g.credits+=Number(t.amount||0);else g.debits+=Number(t.amount||0);g.transactionCount++;
+  });
+  const memberContributions=Object.keys(contributionGroups).map(id=>({memberName:contributionGroups[id].memberName,credits:contributionGroups[id].credits,debits:contributionGroups[id].debits,net:contributionGroups[id].credits-contributionGroups[id].debits,transactionCount:contributionGroups[id].transactionCount}));
+  const loanAccounts=rows_('Loans').map(l=>({memberName:(members.find(m=>m.memberId===l.memberId)||{}).fullName||'Member',principal:Number(l.principal||0),outstanding:Number(l.outstanding||0),status:l.status,dueDate:l.dueDate||'',termMonths:Number(l.termMonths||0)}));
+  const requestBreakdown=rows_('Requests').filter(r=>['LOAN','WELFARE','EXPENSE'].includes(r.requestType)&&inPeriod({createdAt:r.createdAt})).slice(-1000).reverse().map(r=>({date:String(r.createdAt||'').slice(0,10),type:r.requestType,memberName:r.requestType==='EXPENSE'?'Cooperative expense':(members.find(m=>m.memberId===r.memberId)||{}).fullName||'Member',amount:Number(r.amount||0),status:r.status,purpose:r.purpose||''}));
+  return {from,to,summaries,transactions,memberContributions,loanAccounts,requestBreakdown};
 }
 function auditLog_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','AUDITOR']);
