@@ -1,4 +1,4 @@
-const CACHE='coop-shell-v6';
+const CACHE='coop-shell-v7';
 const FILES=['./','./index.html','./manifest.json','./assets/css/app.css','./assets/js/config.js','./assets/js/app.js','./assets/icons/cooperative.svg'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
