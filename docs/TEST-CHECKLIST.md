@@ -16,6 +16,13 @@ Run these tests only with sample accounts and test data.
 - [ ] Last active Super Administrator cannot be revoked.
 - [ ] Expired or invalid session tokens are rejected.
 
+## Membership approval
+- [ ] Manual self-registration creates PENDING membership without requiring a staff number.
+- [ ] Google sign-in verifies token audience, subject and verified email; unconfigured client ID fails closed.
+- [ ] Pending and rejected users cannot access authenticated endpoints.
+- [ ] Super Administrator can approve/reject pending applications; applicant cannot approve their own application.
+- [ ] Google and manual accounts with duplicate email identities are not silently merged.
+
 ## Privacy
 - [ ] A member sees only their own transaction history.
 - [ ] Ordinary MEMBER accounts do not receive cooperative-wide balances or aggregate financial totals from the API.
@@ -32,6 +39,17 @@ Run these tests only with sample accounts and test data.
 - [ ] Reuse an idempotency key with altered data and confirm the backend rejects it.
 - [ ] Confirm offline requests never change posted balances.
 
+## Approvals and bank-matched postings
+- [ ] Loan Committee can recommend/decline loan requests; unrelated roles cannot.
+- [ ] Welfare Officer can recommend/decline welfare requests; unrelated roles cannot.
+- [ ] Final approval is independent of applicant and committee reviewer.
+- [ ] Approved amount cannot exceed requested amount.
+- [ ] Contribution posts only after exact incoming bank reference and amount match.
+- [ ] Bank alert recorder cannot verify the same payment.
+- [ ] Loan/welfare disbursement requires an exact outgoing bank alert match and sufficient fund balance.
+- [ ] Loan repayment is submitted by the member and verified by an authorised officer against an incoming bank alert.
+- [ ] Repeated approval, verification or disbursement calls cannot post duplicate transactions.
+
 ## Bank and ledger controls
 - [ ] Bank Alert Officer can record an incoming and outgoing alert.
 - [ ] Duplicate bank references are rejected.
@@ -40,4 +58,4 @@ Run these tests only with sample accounts and test data.
 - [ ] Ledger balances include only POSTED transactions and opening balances.
 
 ## Not yet implemented
-Final approval stages, payment reconciliation, immutable ledger posting/reversal, loan disbursement and repayment, welfare disbursement, contribution-type administration, account recovery, Drive evidence uploads, automated backups and independent security review must be completed before live use.
+Ledger reversals, configurable contribution-type administration, configurable policy/approval thresholds, account recovery, Drive evidence uploads, automated backups, full reporting, end-to-end Apps Script runtime tests and independent security review remain outstanding before live use.
