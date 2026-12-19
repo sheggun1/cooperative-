@@ -148,8 +148,10 @@ test('Apps Script mock: paired ledger transfer and reversal preserve net balance
   const treasurer=app.post('login',{email:members[0].email,password:'MemberPassword123!'}).data;
   const transfer=app.post('requestLedgerTransfer',{fromLedger:'General Expenses',toLedger:'Welfare Fund',amount:4000,purpose:'Test transfer'},treasurer.token);
   assert.equal(transfer.ok,true);
-  const pendingTransfer=app.post('listLedgerTransfers',{},admin.token).data[0];
-  assert.ok(pendingTransfer.transferId);
+  const pendingResult=app.post('listLedgerTransfers',{},admin.token);
+  assert.equal(pendingResult.ok,true,JSON.stringify(pendingResult));
+  const pendingTransfer=pendingResult.data[0];
+  assert.ok(pendingTransfer&&pendingTransfer.transferId,JSON.stringify(pendingResult));
   assert.equal(app.post('approveLedgerTransfer',{transferId:pendingTransfer.transferId},admin.token).ok,true);
   let balances=app.post('ledgerSummary',{},admin.token).data;
   assert.equal(balances.find(x=>x.name==='General Expenses').balance,6000);
