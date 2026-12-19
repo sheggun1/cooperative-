@@ -103,3 +103,63 @@ test('Apps Script mock: offline request retries are idempotent and altered paylo
   const own=app.post('myRequests',{},login.data.token);
   assert.equal(own.data.length,1);
 });
+
+function setupAdminAndMembers(app, emails) {
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'});
+  const members=[];
+  for(let i=0;i<emails.length;i++){
+    app.post('register',{fullName:'Test Member '+i,email:emails[i],password:'MemberPassword123!'});
+  }
+  const list=app.post('adminListMembers',{},admin.data.token);
+  for(const email of emails){
+    const row=list.data.find(x=>x.email===email);
+    app.post('adminReviewMembership',{memberId:row.memberId,decision:'APPROVE'},admin.data.token);
+    members.push({email,memberId:row.memberId});
+  }
+  return {admin:admin.data,members};
+}
+
+test('Apps Script mock: incoming bank match posts only to the named member ledger', () => {
+  const app=gasApp();
+  const {admin,members}=setupAdminAndMembers(app,['one@example.test','two@example.test']);
+  app.post('adminAssignRole',{memberId:members[1].memberId,roleName:'PAYMENT_VERIFIER'},admin.token);
+  const one=app.post('login',{email:members[0].email,password:'MemberPassword123!'}).data;
+  const two=app.post('login',{email:members[1].email,password:'MemberPassword123!'}).data;
+  const request=app.post('submitRequest',{id:'contribution-1',action:'contribution',amount:5000,category:'Monthly savings'},one.token);
+  assert.equal(request.ok,true);
+  const alert=app.post('recordBankAlert',{direction:'IN',amount:5000,bankReference:'BANK-IN-001'},admin.token);
+  assert.equal(alert.ok,true);
+  const verified=app.post('verifyContribution',{requestId:request.data.requestId,bankReference:'BANK-IN-001'},two.token);
+  assert.equal(verified.ok,true);
+  assert.equal(app.post('verifyContribution',{requestId:request.data.requestId,bankReference:'BANK-IN-001'},two.token).ok,false);
+  assert.equal(app.post('myTransactions',{},one.token).data.length,1);
+  assert.equal(app.post('myTransactions',{},two.token).data.length,0);
+  assert.equal(app.post('ledgerSummary',{},one.token).ok,false);
+});
+
+test('Apps Script mock: paired ledger transfer and reversal preserve net balances', () => {
+  const app=gasApp();
+  const {admin,members}=setupAdminAndMembers(app,['treasurer@example.test']);
+  app.post('adminAssignRole',{memberId:members[0].memberId,roleName:'TREASURER'},admin.token);
+  app.post('setLedgerOpeningBalance',{ledgerName:'General Expenses',amount:10000},admin.token);
+  const treasurer=app.post('login',{email:members[0].email,password:'MemberPassword123!'}).data;
+  const transfer=app.post('requestLedgerTransfer',{fromLedger:'General Expenses',toLedger:'Welfare Fund',amount:4000,purpose:'Test transfer'},treasurer.token);
+  assert.equal(transfer.ok,true);
+  assert.equal(app.post('approveLedgerTransfer',{transferId:transfer.data.transferId},admin.token).ok,true);
+  let balances=app.post('ledgerSummary',{},admin.token).data;
+  assert.equal(balances.find(x=>x.name==='General Expenses').balance,6000);
+  assert.equal(balances.find(x=>x.name==='Welfare Fund').balance,4000);
+  const posted=app.post('listReversibleTransactions',{},admin.token);
+  const transferDebit=posted.data.find(x=>x.category==='Ledger transfer'&&x.direction==='OUT');
+  const reversal=app.post('requestTransactionReversal',{transactionId:transferDebit.transactionId,reason:'Correct test transfer'},treasurer.token);
+  assert.equal(reversal.ok,true);
+  const pending=app.post('listReversalRequests',{},admin.token);
+  assert.equal(pending.data.length,1);
+  assert.equal(app.post('approveTransactionReversal',{reversalRequestId:pending.data[0].reversalRequestId},admin.token).ok,true);
+  balances=app.post('ledgerSummary',{},admin.token).data;
+  assert.equal(balances.find(x=>x.name==='General Expenses').balance,10000);
+  assert.equal(balances.find(x=>x.name==='Welfare Fund').balance,0);
+});
