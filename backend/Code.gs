@@ -1,6 +1,6 @@
 /* Cooperative API v0.1.0. Run setupDatabase(), then createInitialAdmin(). */
 const V='0.1.0', SESSION_SECONDS=21600;
-const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt']};
+const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId']};
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
@@ -35,6 +35,9 @@ function doPost(e){
       case 'auditLog': data=auditLog_(body.token); break;
       case 'createBackup': data=createBackup_(body.token); break;
       case 'configureBackup': data=configureBackup_(body.token,d); break;
+      case 'requestLedgerTransfer': data=requestLedgerTransfer_(body.token,d); break;
+      case 'listLedgerTransfers': data=listLedgerTransfers_(body.token); break;
+      case 'approveLedgerTransfer': data=approveLedgerTransfer_(body.token,d); break;
       default: throw Error('Unsupported action.');
     }
     return out({ok:true,data});
@@ -293,6 +296,35 @@ function ledgerSummary_(token){
   return rows_('Ledgers').map(l=>{const posted=rows_('Transactions').filter(t=>t.ledger===l.ledgerName&&t.status==='POSTED');const balance=Number(l.openingBalance||0)+posted.reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);return{name:l.ledgerName,balance};});
 }
 
+
+
+function requestLedgerTransfer_(token,d){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER']);
+  const from=String(d.fromLedger||''),to=String(d.toLedger||''),amount=Number(d.amount),names=rows_('Ledgers').map(x=>x.ledgerName);
+  if(!names.includes(from)||!names.includes(to)||from===to)throw Error('Choose two different configured ledgers.');
+  if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a valid transfer amount.');
+  if(from===to)throw Error('Source and destination ledgers must be different.');
+  const id=uid_(),now=new Date().toISOString();
+  add_('Transfers',{transferId:id,fromLedger:from,toLedger:to,amount,purpose:String(d.purpose||''),status:'PENDING',requestedBy:u.userId,createdAt:now});
+  audit_(u.userId,'LEDGER_TRANSFER_REQUESTED','Transfer',id,{}, {from,to,amount});
+  return {message:'Transfer submitted for independent approval.'};
+}
+function listLedgerTransfers_(token){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
+  return rows_('Transfers').filter(t=>t.status==='PENDING').slice(-100).reverse().map(t=>({transferId:t.transferId,fromLedger:t.fromLedger,toLedger:t.toLedger,amount:Number(t.amount),purpose:t.purpose,requestedBy:t.requestedBy}));
+}
+function approveLedgerTransfer_(token,d){return locked_(function(){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER']);
+  const t=rows_('Transfers').find(x=>x.transferId===String(d.transferId||'')&&x.status==='PENDING');if(!t)throw Error('Pending ledger transfer not found.');
+  if(t.requestedBy===u.userId)throw Error('The person who requested a transfer cannot approve it.');
+  const amount=Number(t.amount);if(ledgerBalance_(t.fromLedger)<amount)throw Error('The source ledger has insufficient available balance.');
+  const now=new Date().toISOString(),outId=uid_(),inId=uid_(),ref='TRANSFER-'+t.transferId;
+  add_('Transactions',{transactionId:outId,memberId:'',ledger:t.fromLedger,direction:'OUT',amount,category:'Ledger transfer',reference:ref,status:'POSTED',createdAt:now,verifiedBy:u.userId,approvedBy:u.userId});
+  add_('Transactions',{transactionId:inId,memberId:'',ledger:t.toLedger,direction:'IN',amount,category:'Ledger transfer',reference:ref,status:'POSTED',createdAt:now,verifiedBy:u.userId,approvedBy:u.userId});
+  update_('Transfers','transferId',t.transferId,{status:'POSTED',approvedBy:u.userId,postedAt:now,outTransactionId:outId,inTransactionId:inId});
+  audit_(u.userId,'LEDGER_TRANSFER_POSTED','Transfer',t.transferId,{status:'PENDING'},{status:'POSTED',from:t.fromLedger,to:t.toLedger,amount});
+  return {message:'Approved transfer posted as paired ledger entries.'};
+});}
 
 function backupDatabase_(){
   const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Database is not configured.');
