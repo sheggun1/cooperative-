@@ -1,6 +1,6 @@
 /* Cooperative API v0.1.0. Run setupDatabase(), then createInitialAdmin(). */
 const V='0.1.0', SESSION_SECONDS=21600;
-const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','passwordVersion','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt'],Notifications:['notificationId','userId','audienceRole','title','message','entityType','entityId','createdAt','readAt'],Sessions:['sessionId','userId','tokenHash','createdAt','expiresAt','revokedAt'],PasswordResets:['resetId','userId','email','codeHash','salt','expiresAt','attempts','usedAt','createdAt'],Announcements:['announcementId','title','message','createdBy','createdAt','expiresAt','active']};
+const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','passwordVersion','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId','dueDate','reminderDays','reminderSentAt'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt'],Notifications:['notificationId','userId','audienceRole','title','message','entityType','entityId','createdAt','readAt'],Sessions:['sessionId','userId','tokenHash','createdAt','expiresAt','revokedAt'],PasswordResets:['resetId','userId','email','codeHash','salt','expiresAt','attempts','usedAt','createdAt'],Announcements:['announcementId','title','message','createdBy','createdAt','expiresAt','active']};
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
@@ -24,6 +24,9 @@ function doPost(e){
        case 'listAnnouncements': data=listAnnouncements_(body.token); break;
        case 'adminCreateAnnouncement': data=adminCreateAnnouncement_(body.token,d); break;
        case 'adminSetAnnouncement': data=adminSetAnnouncement_(body.token,d); break;
+       case 'listLoanReminders': data=listLoanReminders_(body.token); break;
+       case 'setLoanReminder': data=setLoanReminder_(body.token,d); break;
+       case 'configureLoanReminders': data=configureLoanReminders_(body.token); break;
       case 'myRequests': data=myRequests_(body.token); break;
       case 'myLoans': data=myLoans_(body.token); break;
       case 'listContributionTypes': data=listContributionTypes_(body.token); break;
@@ -613,6 +616,40 @@ function completePasswordReset_(d){return locked_(function(){
   return {message:'Password changed successfully. Please sign in with your new password.'};
 });}
 
+
+
+function listLoanReminders_(token){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER']);
+  return rows_('Loans').filter(l=>l.status==='ACTIVE'&&Number(l.outstanding||0)>0).map(l=>({loanId:l.loanId,memberName:(rows_('Members').find(m=>m.memberId===l.memberId)||{}).fullName||'Member',outstanding:Number(l.outstanding||0),dueDate:l.dueDate||'',reminderDays:Number(l.reminderDays||0)}));
+}
+function setLoanReminder_(token,d){return locked_(function(){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER']);
+  const loan=rows_('Loans').find(l=>l.loanId===String(d.loanId||'')&&l.status==='ACTIVE'&&Number(l.outstanding||0)>0);
+  if(!loan)throw Error('Active loan not found.');
+  const dueDate=String(d.dueDate||''),days=Number(d.reminderDays);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dueDate)||!Number.isInteger(days)||days<0||days>30)throw Error('Enter a valid due date and reminder lead time from 0 to 30 days.');
+  update_('Loans','loanId',loan.loanId,{dueDate,reminderDays:days,reminderSentAt:''});
+  audit_(u.userId,'LOAN_REPAYMENT_REMINDER_SET','Loan',loan.loanId,{dueDate:loan.dueDate||'',reminderDays:loan.reminderDays||0},{dueDate,reminderDays:days});
+  return {message:'Repayment reminder saved. No repayment amount or interest has been assumed.'};
+});}
+function configureLoanReminders_(token){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='scheduledLoanReminders_').forEach(t=>ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('scheduledLoanReminders_').timeBased().everyDays(1).create();
+  audit_(u.userId,'LOAN_REMINDERS_SCHEDULED','Settings','LOAN_REMINDERS',{}, {frequency:'DAILY'});
+  return {message:'Daily loan repayment reminders have been scheduled.'};
+}
+function scheduledLoanReminders_(){
+  const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
+  rows_('Loans').filter(l=>l.status==='ACTIVE'&&Number(l.outstanding||0)>0&&l.dueDate&&!l.reminderSentAt).forEach(l=>{
+    const due=String(l.dueDate).slice(0,10),days=Math.floor((new Date(due+'T00:00:00').getTime()-new Date(today+'T00:00:00').getTime())/86400000);
+    if(days<=Number(l.reminderDays||0)){
+      notifyUser_(l.memberId,days<0?'Loan repayment overdue':'Loan repayment reminder',days<0?'Your loan repayment due date has passed. Please contact the cooperative Treasurer.':'Your loan repayment is due on '+due+'. Please contact the cooperative Treasurer if you need clarification.','Loan',l.loanId);
+      update_('Loans','loanId',l.loanId,{reminderSentAt:new Date().toISOString()});
+      audit_('SYSTEM','LOAN_REPAYMENT_REMINDER_SENT','Loan',l.loanId,{}, {dueDate:due,daysUntilDue:days});
+    }
+  });
+}
 
 function listAnnouncements_(token){
   auth_(token);const now=Date.now();
