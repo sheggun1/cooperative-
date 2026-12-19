@@ -32,7 +32,9 @@ Still to build and test:
 - Configurable loan interest/fees, eligibility rules and welfare policy (no values have been invented).
 - Configurable contribution categories and recurring deductions.
 - Basic officials-only financial reports and audit trail; manual and scheduled Drive database backups.
-- Independently approved paired ledger transfers.
+- Independently approved paired ledger transfers and transaction reversal requests.
+- General expense approval and bank-matched posting.
+- Officials-only financial reports, audit log and manual/scheduled Google Drive spreadsheet backups.
 - Receipt/evidence uploads, account recovery, detailed period reports, ledger reversals, full end-to-end testing and independent security review remain outstanding.
 
 This is an **early development build, not production-ready**. Do not use it to operate real cooperative funds or store real member financial data yet.
