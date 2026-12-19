@@ -2,9 +2,18 @@
   "name": "Staff Cooperative Portal",
   "short_name": "Cooperative",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait-primary",
   "background_color": "#f6f8f6",
   "theme_color": "#123c35",
   "description": "Staff cooperative savings, loans and welfare portal",
-  "icons": []
+  "icons": [
+    {
+      "src": "assets/icons/cooperative.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
 }
