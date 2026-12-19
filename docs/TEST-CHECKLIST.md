@@ -18,7 +18,8 @@ Run these tests only with sample accounts and test data.
 
 ## Privacy
 - [ ] A member sees only their own transaction history.
-- [ ] Member-facing cooperative contribution total is aggregated and contains no member names or individual amounts.
+- [ ] Ordinary MEMBER accounts do not receive cooperative-wide balances or aggregate financial totals from the API.
+- [ ] Accounts with an assigned official role can view only the aggregate totals permitted by their role; individual member transactions remain restricted.
 - [ ] Loan Committee-only users see loan requests, not welfare request details.
 - [ ] Welfare Officer-only users see welfare requests, not loan request details.
 - [ ] Only authorised leadership roles can see bank alerts and ledger summaries.
