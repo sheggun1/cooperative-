@@ -25,6 +25,7 @@ Implemented in source (runtime testing still required):
 - Officials-only financial summaries, reports and audit history.
 - Manual and scheduled Google Drive spreadsheet backups.
 - Member-only transaction, request and loan history.
+- Responsive dashboard navigation, accessible in-app data-entry dialogs and automatic recent-activity loading.
 - Offline IndexedDB queue for contribution, loan, welfare and repayment requests; contribution categories can be entered offline and are validated on the server at sync time. Idempotent server processing, reconnect/focus retries, manual sync and Background Sync registration where supported. Offline approvals and offline sign-in after a browser restart are not supported; queued work syncs after the member reconnects and signs in.
 
 Still to build or complete:
