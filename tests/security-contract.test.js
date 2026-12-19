@@ -119,3 +119,24 @@ test('opening balances are set only by Super Admin before ledger postings', () =
   assert.match(backend, /function setLedgerOpeningBalance_\(token,d\)/);
   assert.match(backend, /Opening balance is locked after the first posted transaction/);
 });
+
+test('offline contribution requests can collect a category without network access', () => {
+  assert.match(app, /You are offline\. Enter the contribution category/);
+  assert.match(app, /if\(!navigator\.onLine\)\{await queue\(item\)/);
+});
+
+test('ledger transfer request creation is serialised to prevent concurrent duplicates', () => {
+  assert.match(backend, /function requestLedgerTransfer_\(token,d\)\{return locked_\(function\(\)\{return requestLedgerTransferUnlocked_\(token,d\);\}\);\}/);
+});
+
+test('all exposed financial and membership actions have backend dispatch routes', () => {
+  for (const action of ['register','googleLogin','adminReviewMembership','submitRequest','verifyContribution','verifyLoanRepayment','disburseRequest','submitExpense','approveExpense','requestLedgerTransfer','approveLedgerTransfer','requestTransactionReversal','approveTransactionReversal','financialReport','auditLog','createBackup','configureBackup']) {
+    assert.ok(backend.includes("case '" + action + "':"), 'missing backend route: ' + action);
+  }
+});
+
+test('frontend HTML has all required control targets referenced by render', () => {
+  for (const id of ['recordBankAlertBtn','refreshAlertsBtn','refreshLedgersBtn','reportBtn','auditBtn','backupBtn','scheduleBackupBtn','setOpeningBtn','requestTransferBtn','requestExpenseBtn','reversibleBtn','refreshReversalsBtn','refreshTransfersBtn']) {
+    assert.match(html, new RegExp('id="' + id + '"'), 'missing HTML element: ' + id);
+  }
+});
