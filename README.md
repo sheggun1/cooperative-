@@ -57,3 +57,4 @@ Offline submissions remain pending until accepted by the server. Offline actions
 - [Workflows and controls](docs/WORKFLOWS.md)
 - [Deployment plan](docs/DEPLOYMENT.md)
 - [Development test checklist](docs/TEST-CHECKLIST.md)
+- [Eight-stage implementation tracker](docs/STAGE-STATUS.md)
