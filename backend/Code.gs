@@ -1,6 +1,6 @@
 /* Cooperative API v0.1.0. Run setupDatabase(), then createInitialAdmin(). */
 const V='0.1.0', SESSION_SECONDS=21600;
-const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','passwordVersion','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt'],Notifications:['notificationId','userId','audienceRole','title','message','entityType','entityId','createdAt','readAt'],Sessions:['sessionId','userId','tokenHash','createdAt','expiresAt','revokedAt'],PasswordResets:['resetId','userId','email','codeHash','salt','expiresAt','attempts','usedAt','createdAt']};
+const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','passwordVersion','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt'],Notifications:['notificationId','userId','audienceRole','title','message','entityType','entityId','createdAt','readAt'],Sessions:['sessionId','userId','tokenHash','createdAt','expiresAt','revokedAt'],PasswordResets:['resetId','userId','email','codeHash','salt','expiresAt','attempts','usedAt','createdAt'],Announcements:['announcementId','title','message','createdBy','createdAt','expiresAt','active']};
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
@@ -21,6 +21,9 @@ function doPost(e){
       case 'myTransactions': data=myTransactions_(body.token); break;
        case 'myNotifications': data=myNotifications_(body.token); break;
        case 'markNotificationRead': data=markNotificationRead_(body.token,d); break;
+       case 'listAnnouncements': data=listAnnouncements_(body.token); break;
+       case 'adminCreateAnnouncement': data=adminCreateAnnouncement_(body.token,d); break;
+       case 'adminSetAnnouncement': data=adminSetAnnouncement_(body.token,d); break;
       case 'myRequests': data=myRequests_(body.token); break;
       case 'myLoans': data=myLoans_(body.token); break;
       case 'listContributionTypes': data=listContributionTypes_(body.token); break;
@@ -606,6 +609,33 @@ function completePasswordReset_(d){return locked_(function(){
   audit_(u.userId,'PASSWORD_RESET_COMPLETED','User',u.userId,{},{resetAt:now});
   return {message:'Password changed successfully. Please sign in with your new password.'};
 });}
+
+
+function listAnnouncements_(token){
+  auth_(token);const now=Date.now();
+  return rows_('Announcements').filter(a=>active_(a.active)&&(!a.expiresAt||new Date(a.expiresAt).getTime()>=now)).slice(-50).reverse().map(a=>({announcementId:a.announcementId,title:a.title,message:a.message,createdAt:a.createdAt,expiresAt:a.expiresAt||''}));
+}
+function adminCreateAnnouncement_(token,d){return locked_(function(){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  const title=String(d.title||'').trim(),message=String(d.message||'').trim(),expiresAt=String(d.expiresAt||'').trim();
+  if(title.length<3||title.length>100||message.length<5||message.length>2000)throw Error('Enter an announcement title and message (5–2,000 characters).');
+  if(expiresAt&&!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt))throw Error('Enter a valid expiry date or leave it blank.');
+  const id=uid_(),now=new Date().toISOString();
+  add_('Announcements',{announcementId:id,title,message,createdBy:u.userId,createdAt:now,expiresAt:expiresAt?new Date(expiresAt+'T23:59:59').toISOString():'',active:true});
+  notifyAllActiveUsers_('Cooperative announcement: '+title,message,'Announcement',id);
+  audit_(u.userId,'ANNOUNCEMENT_CREATED','Announcement',id,{}, {title,expiresAt});
+  return {message:'Announcement published to active members.',announcementId:id};
+});}
+function adminSetAnnouncement_(token,d){return locked_(function(){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  const a=rows_('Announcements').find(x=>x.announcementId===String(d.announcementId||''));if(!a)throw Error('Announcement not found.');
+  const active=!!d.active;update_('Announcements','announcementId',a.announcementId,{active});
+  audit_(u.userId,'ANNOUNCEMENT_STATUS_CHANGED','Announcement',a.announcementId,{active:active_(a.active)},{active});
+  return {message:active?'Announcement reactivated.':'Announcement archived.'};
+});}
+function notifyAllActiveUsers_(title,message,entityType,entityId){
+  rows_('Users').filter(u=>u.status==='ACTIVE').forEach(u=>add_('Notifications',{notificationId:uid_(),userId:u.userId,audienceRole:'',title:String(title),message:String(message),entityType:entityType||'',entityId:entityId||'',createdAt:new Date().toISOString(),readAt:''}));
+}
 
 function notifyUser_(memberId,title,message,entityType,entityId){
   if(!memberId)return;
