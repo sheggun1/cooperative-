@@ -41,7 +41,7 @@ function doPost(e){
       case 'leaderListBankAlerts': data=leaderListBankAlerts_(body.token); break;
       case 'ledgerSummary': data=ledgerSummary_(body.token); break;
       case 'setLedgerOpeningBalance': data=setLedgerOpeningBalance_(body.token,d); break;
-      case 'financialReport': data=financialReport_(body.token); break;
+      case 'financialReport': data=financialReport_(body.token,d); break;
       case 'auditLog': data=auditLog_(body.token); break;
       case 'createBackup': data=createBackup_(body.token); break;
       case 'configureBackup': data=configureBackup_(body.token,d); break;
@@ -532,14 +532,24 @@ function configureBackup_(token,d){
 }
 function scheduledBackup_(){backupDatabase_();}
 
-function financialReport_(token){
+function financialReport_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
-  return rows_('Ledgers').map(l=>{
-    const tx=rows_('Transactions').filter(t=>t.ledger===l.ledgerName&&t.status==='POSTED');
-    const credits=tx.filter(t=>t.direction==='IN').reduce((s,t)=>s+Number(t.amount||0),0);
-    const debits=tx.filter(t=>t.direction==='OUT').reduce((s,t)=>s+Number(t.amount||0),0);
-    return {ledger:l.ledgerName,openingBalance:Number(l.openingBalance||0),credits,debits,balance:Number(l.openingBalance||0)+credits-debits,transactionCount:tx.length};
+  d=d||{};const from=String(d.from||''),to=String(d.to||'');
+  const validDate=s=>!s||/^\\d{4}-\\d{2}-\\d{2}$/.test(s);
+  if(!validDate(from)||!validDate(to)||(from&&to&&from>to))throw Error('Choose a valid report date range.');
+  const all=rows_('Transactions').filter(t=>t.status==='POSTED');
+  const day=t=>String(t.createdAt||'').slice(0,10);
+  const inPeriod=t=>(!from||day(t)>=from)&&(!to||day(t)<=to);
+  const before=t=>!!from&&day(t)<from;
+  const summaries=rows_('Ledgers').map(l=>{
+    const allLedger=all.filter(t=>t.ledger===l.ledgerName),prior=allLedger.filter(before),period=allLedger.filter(inPeriod);
+    const opening=Number(l.openingBalance||0)+prior.reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);
+    const credits=period.filter(t=>t.direction==='IN').reduce((s,t)=>s+Number(t.amount||0),0);
+    const debits=period.filter(t=>t.direction==='OUT').reduce((s,t)=>s+Number(t.amount||0),0);
+    return {ledger:l.ledgerName,openingBalance:opening,credits,debits,balance:opening+credits-debits,transactionCount:period.length};
   });
+  const transactions=all.filter(inPeriod).slice(-1000).reverse().map(t=>({date:day(t),ledger:t.ledger,direction:t.direction,amount:Number(t.amount||0),category:t.category||'',reference:t.reference||''}));
+  return {from,to,summaries,transactions};
 }
 function auditLog_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','AUDITOR']);
