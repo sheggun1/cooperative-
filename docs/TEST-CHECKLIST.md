@@ -37,7 +37,7 @@ Run these tests only with sample accounts and test data.
 - [ ] Manual database backup creates a Drive copy.
 - [ ] Daily/weekly backup trigger can be configured by Super Administrator only.
 
-## Offline queue
+## In-app notifications\n- [ ] New membership applications notify Super Administrators only.\n- [ ] Membership decisions notify the affected applicant.\n- [ ] Loan, welfare, contribution and repayment requests notify the responsible officials.\n- [ ] Verification and disbursement outcomes notify the affected member.\n- [ ] Members cannot read or mark another member's notifications as read.\n\n## Offline queue
 - [ ] Submit a test request while online and confirm it appears as pending.
 - [ ] Submit while offline and confirm it remains queued on the device.
 - [ ] Reconnect and confirm the request syncs once.
@@ -87,7 +87,7 @@ Run these tests only with sample accounts and test data.
 - [ ] Strong password hashing and durable session architecture.
 - [ ] Configurable loan interest/fees, eligibility, welfare rules and high-value approval thresholds.
 - [ ] Receipt/evidence uploads and downloadable receipts.
-- [ ] Account recovery and member notifications.
+- [ ] Account recovery and external email/SMS notifications.
 - [ ] Detailed date-filtered reports and exports; recurring deductions.
 - [ ] Official bank integration, if the bank supports an approved interface.
 - [ ] End-to-end Apps Script runtime, concurrency and recovery tests.
