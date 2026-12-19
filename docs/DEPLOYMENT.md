@@ -49,3 +49,18 @@ Do not use this development build for real member financial data or live approva
 - Do not publish the Google Sheet or its Drive folder.
 - Do not migrate to Firebase or another paid service without explicit approval.
 - Do not merge to `main` or release Production without explicit approval.
+
+
+## Recover the existing Super Administrator password
+
+If the initial administrator account exists but its password is not accepted, do not delete the account or run `createInitialAdmin()` again.
+
+1. In the Apps Script project, open **Project Settings → Script Properties**.
+2. Add `ADMIN_PASSWORD_RESET_EMAIL` with the exact email of the existing Super Administrator.
+3. Add `ADMIN_PASSWORD_RESET` with a new password of at least 12 characters.
+4. Save the properties.
+5. In the Apps Script editor, select and run `resetSuperAdminPassword()` as the project owner, then complete Google's authorization prompt if shown.
+6. Confirm the execution log reports success. The function checks that the email belongs to exactly one active account with the active `SUPER_ADMIN` role, updates only its salted password hash, records an audit event, and clears both temporary reset properties after success.
+7. Sign in with the new password.
+
+The reset function is a manual Apps Script editor function; it is not exposed as a public API action. If validation fails, it does not clear the temporary properties. Never put the password in GitHub, source code, logs, or chat. This reset does not alter member, ledger, contribution, or transaction records.
