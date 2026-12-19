@@ -92,3 +92,7 @@ Run these tests only with sample accounts and test data.
 - [ ] Official bank integration, if the bank supports an approved interface.
 - [ ] End-to-end Apps Script runtime, concurrency and recovery tests.
 - [ ] Independent security review and actual deployment validation.
+
+## Automated checks
+
+GitHub Actions runs JavaScript syntax checks, 31 source-level security contracts, and mocked Apps Script backend tests for membership approval, privacy restrictions, offline idempotency, bank-matched contributions, and paired transfer/reversal balances. These mocked checks do not replace testing against a real Google Apps Script deployment and Google Sheets database.
