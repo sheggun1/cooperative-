@@ -62,7 +62,7 @@ function verifyLoanRepayment_(token,d){return locked_(function(){
   if(!alert||alert.direction!=='IN'||Number(alert.amount)!==amount)throw Error('No unreconciled incoming bank alert matches this repayment reference and amount.');
   if(alert.recordedBy===actor.userId)throw Error('The person who recorded the bank alert cannot verify this repayment.');
   const txid=uid_(),now=new Date().toISOString(),remaining=Number(loan.outstanding)-amount;
-  add_('Transactions',{transactionId:txid,memberId:actor.memberId,ledger:LEDGER_NAMES[1],direction:'IN',amount,category:'Loan repayment',reference:ref,status:'POSTED',createdAt:now,verifiedBy:actor.userId,approvedBy:actor.userId});
+  add_('Transactions',{transactionId:txid,memberId:r.memberId,ledger:LEDGER_NAMES[1],direction:'IN',amount,category:'Loan repayment',reference:ref,status:'POSTED',createdAt:now,verifiedBy:actor.userId,approvedBy:actor.userId});
   add_('Repayments',{repaymentId:uid_(),loanId:loan.loanId,amount,transactionId:txid,paymentDate:now});
   update_('Loans','loanId',loan.loanId,{outstanding:remaining,status:remaining<=0?'PAID':'ACTIVE'});update_('Requests','requestId',r.requestId,{status:'POSTED',bankReference:ref,ledgerTransactionId:txid});
   update_('BankAlerts','alertId',alert.alertId,{reconciliationStatus:'RECONCILED'});
