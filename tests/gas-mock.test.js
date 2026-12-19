@@ -167,3 +167,19 @@ test('Apps Script mock: paired ledger transfer and reversal preserve net balance
   assert.equal(balances.find(x=>x.name==='General Expenses').balance,10000);
   assert.equal(balances.find(x=>x.name==='Welfare Fund').balance,0);
 });
+
+test('Apps Script mock: project-owner recovery resets only an existing active Super Administrator', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  assert.equal(app.post('login',{email:'admin@example.test',password:'WrongPassword123!'}).ok,false);
+  app.setProperty('ADMIN_PASSWORD_RESET_EMAIL','admin@example.test');
+  app.setProperty('ADMIN_PASSWORD_RESET','NewAdminPassword456!');
+  const result=app.context.resetSuperAdminPassword();
+  assert.match(result,/reset successfully/);
+  assert.equal(app.post('login',{email:'admin@example.test',password:'AdminPassword123!'}).ok,false);
+  assert.equal(app.post('login',{email:'admin@example.test',password:'NewAdminPassword456!'}).ok,true);
+  assert.equal(app.post('login',{email:'admin@example.test',password:'NewAdminPassword456!'}).ok,true);
+  assert.equal(app.context.PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD_RESET'),null);
+});
