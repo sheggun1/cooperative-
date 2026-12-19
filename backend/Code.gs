@@ -364,7 +364,7 @@ function recordBankAlertUnlocked_(token,d){
   return {alertId:id,status:'UNRECONCILED',message:'Bank alert recorded for leadership review. It has not credited or debited any ledger.'};
 }
 function leaderListBankAlerts_(token){
-  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR']);
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR']);
   return rows_('BankAlerts').slice(-100).reverse().map(a=>({direction:a.direction,amount:Number(a.amount),bankReference:a.bankReference,narration:a.narration,transactionDate:a.transactionDate,reconciliationStatus:a.reconciliationStatus}));
 }
 
