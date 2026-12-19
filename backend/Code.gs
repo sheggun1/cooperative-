@@ -414,7 +414,8 @@ function approveTransactionReversal_(token,d){return locked_(function(){
   if(q.requestedBy===u.userId)throw Error('The reversal requester cannot approve the reversal.');
   const original=rows_('Transactions').find(x=>x.transactionId===q.transactionId&&x.status==='POSTED'&&!x.reversalTransactionId&&!x.reversalOf);if(!original)throw Error('Original transaction is no longer eligible for reversal.');
   let originals=[original];
-  if(original.category==='Ledger transfer'){originals=rows_('Transactions').filter(x=>x.reference===original.reference&&x.category==='Ledger transfer'&&x.status==='POSTED'&&!x.reversalTransactionId&&!x.reversalOf);if(originals.length!==2)throw Error('The paired transfer entries are incomplete; manual audit is required before reversal.');}
+  if(original.category==='Ledger transfer'){originals=rows_('Transactions').filter(x=>x.reference===original.reference&&x.category==='Ledger transfer'&&x.status==='POSTED'&&!x.reversalTransactionId&&!x.reversalOf);if(originals.length!==2||originals.filter(x=>x.direction==='IN').length!==1||originals.filter(x=>x.direction==='OUT').length!==1||Number(originals[0].amount)!==Number(originals[1].amount))throw Error('The paired transfer entries are incomplete or inconsistent; manual audit is required before reversal.');}
+  const entriesToReverse=originals.length?originals:[original];entriesToReverse.forEach(t=>{if(t.direction==='IN'&&ledgerBalance_(t.ledger)<Number(t.amount))throw Error('Insufficient current balance in '+t.ledger+' to reverse this incoming transaction safely. Resolve the fund position before reversal.');});
   if(original.category==='LOAN'&&original.direction==='OUT'){
     const loan=rows_('Loans').find(x=>x.disbursementTransactionId===original.transactionId&&x.status==='ACTIVE');
     if(!loan||Number(loan.outstanding)!==Number(original.amount))throw Error('This loan has repayments or later balance changes. Reverse those first before reversing its disbursement.');
