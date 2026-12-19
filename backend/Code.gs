@@ -352,12 +352,12 @@ function ledgerSummary_(token){
 
 function listReversibleTransactions_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER','AUDITOR']);
-  return rows_('Transactions').filter(t=>t.status==='POSTED'&&!t.reversalTransactionId&&!t.reversalOf).slice(-100).reverse().map(t=>({transactionId:t.transactionId,ledger:t.ledger,direction:t.direction,amount:Number(t.amount),category:t.category,reference:t.reference,createdAt:t.createdAt}));
+  const pending=rows_('ReversalRequests').filter(x=>x.status==='PENDING').map(x=>x.transactionId);return rows_('Transactions').filter(t=>t.status==='POSTED'&&!t.reversalTransactionId&&!t.reversalOf&&!pending.includes(t.transactionId)).slice(-100).reverse().map(t=>({transactionId:t.transactionId,ledger:t.ledger,direction:t.direction,amount:Number(t.amount),category:t.category,reference:t.reference,createdAt:t.createdAt}));
 }
 function requestTransactionReversal_(token,d){return locked_(function(){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER']);
   const t=rows_('Transactions').find(x=>x.transactionId===String(d.transactionId||'')&&x.status==='POSTED'&&!x.reversalTransactionId&&!x.reversalOf);
-  if(!t)throw Error('Posted transaction not found or already reversed.');
+  if(!t)throw Error('Posted transaction not found or already reversed.');const pending=rows_('ReversalRequests').filter(x=>x.status==='PENDING');if(pending.some(x=>{const p=rows_('Transactions').find(z=>z.transactionId===x.transactionId);return p&&(p.transactionId===t.transactionId||(p.category==='Ledger transfer'&&t.category==='Ledger transfer'&&p.reference===t.reference));}))throw Error('A reversal request is already pending for this transaction.');
   const reason=String(d.reason||'').trim();if(reason.length<5)throw Error('Provide a clear reason for the reversal.');
   if(t.category==='Ledger transfer'&& !t.reference)throw Error('Transfer record is incomplete and cannot be reversed safely.');
   const id=uid_(),now=new Date().toISOString();
