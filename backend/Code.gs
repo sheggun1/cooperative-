@@ -152,6 +152,7 @@ function verifyLoanRepayment_(token,d){return locked_(function(){
   update_('Loans','loanId',loan.loanId,{outstanding:remaining,status:remaining<=0?'PAID':'ACTIVE'});update_('Requests','requestId',r.requestId,{status:'POSTED',bankReference:ref,ledgerTransactionId:txid});
   update_('BankAlerts','alertId',alert.alertId,{reconciliationStatus:'RECONCILED'});
   audit_(actor.userId,'LOAN_REPAYMENT_POSTED','Transaction',txid,{}, {requestId:r.requestId,loanId:loan.loanId,amount,remaining,bankReference:ref});
+  notifyUser_(r.memberId,'Loan repayment verified','Your loan repayment of ₦'+amount.toLocaleString('en-NG')+' has been verified. Remaining balance: ₦'+remaining.toLocaleString('en-NG')+'.','Transaction',txid);
   return {message:'Bank-matched loan repayment posted. Remaining balance: ₦'+remaining.toLocaleString('en-NG')};
 });}
 
@@ -330,6 +331,7 @@ function approveExpense_(token,d){return locked_(function(){
   update_('Requests','requestId',r.requestId,{status:'APPROVED',approvedBy:u.userId,approvedAmount:Number(r.amount)});
   add_('Approvals',{approvalId:uid_(),requestId:r.requestId,stage:'EXPENSE_APPROVAL',decision:'APPROVE',actorId:u.userId,note:String(d.note||''),createdAt:new Date().toISOString()});
   audit_(u.userId,'EXPENSE_APPROVED','Request',r.requestId,{status:'PENDING'},{status:'APPROVED',amount:Number(r.amount)});
+  notifyUserId_(r.requestedBy,'Expense approved','Your expense request for ₦'+Number(r.amount).toLocaleString('en-NG')+' has been approved and is awaiting bank-matched payment.','Request',r.requestId);
   return {message:'Expense approved. It has not yet been paid or posted.'};
 });}
 
@@ -517,6 +519,7 @@ function approveLedgerTransfer_(token,d){return locked_(function(){
   add_('Transactions',{transactionId:inId,memberId:'',ledger:t.toLedger,direction:'IN',amount,category:'Ledger transfer',reference:ref,status:'POSTED',createdAt:now,verifiedBy:u.userId,approvedBy:u.userId});
   update_('Transfers','transferId',t.transferId,{status:'POSTED',approvedBy:u.userId,postedAt:now,outTransactionId:outId,inTransactionId:inId});
   audit_(u.userId,'LEDGER_TRANSFER_POSTED','Transfer',t.transferId,{status:'PENDING'},{status:'POSTED',from:t.fromLedger,to:t.toLedger,amount});
+  notifyUserId_(t.requestedBy,'Ledger transfer completed','Your requested transfer of ₦'+amount.toLocaleString('en-NG')+' has been approved and posted.','Transfer',t.transferId);
   return {message:'Approved transfer posted as paired ledger entries.'};
 });}
 
@@ -604,7 +607,7 @@ function completePasswordReset_(d){return locked_(function(){
   if(hash_(code,reset.salt)!==reset.codeHash){update_('PasswordResets','resetId',reset.resetId,{attempts:Number(reset.attempts||0)+1});throw Error('The reset code is incorrect or expired.');}
   const salt=uid_(),now=new Date().toISOString();
   update_('Users','userId',u.userId,{passwordHash:hashPassword_(password,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000'});
-  update_('PasswordResets','resetId',reset.resetId,{usedAt:now});
+  rows_('PasswordResets').filter(x=>x.userId===u.userId&&!x.usedAt).forEach(x=>update_('PasswordResets','resetId',x.resetId,{usedAt:now}));
   rows_('Sessions').filter(s=>s.userId===u.userId&&!s.revokedAt).forEach(s=>update_('Sessions','sessionId',s.sessionId,{revokedAt:now}));
   audit_(u.userId,'PASSWORD_RESET_COMPLETED','User',u.userId,{},{resetAt:now});
   return {message:'Password changed successfully. Please sign in with your new password.'};
@@ -637,6 +640,7 @@ function notifyAllActiveUsers_(title,message,entityType,entityId){
   rows_('Users').filter(u=>u.status==='ACTIVE').forEach(u=>add_('Notifications',{notificationId:uid_(),userId:u.userId,audienceRole:'',title:String(title),message:String(message),entityType:entityType||'',entityId:entityId||'',createdAt:new Date().toISOString(),readAt:''}));
 }
 
+function notifyUserId_(userId,title,message,entityType,entityId){if(!userId)return;const u=rows_('Users').find(x=>x.userId===userId&&x.status==='ACTIVE');if(u)add_('Notifications',{notificationId:uid_(),userId:u.userId,audienceRole:'',title:String(title),message:String(message),entityType:entityType||'',entityId:entityId||'',createdAt:new Date().toISOString(),readAt:''});}
 function notifyUser_(memberId,title,message,entityType,entityId){
   if(!memberId)return;
   rows_('Users').filter(x=>x.memberId===memberId&&x.status==='ACTIVE').forEach(u=>add_('Notifications',{notificationId:uid_(),userId:u.userId,audienceRole:'',title:String(title),message:String(message),entityType:entityType||'',entityId:entityId||'',createdAt:new Date().toISOString(),readAt:''}));
