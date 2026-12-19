@@ -11,31 +11,29 @@ Free-first, offline-capable cooperative management PWA for a school staff cooper
 
 ## Current development status
 
-A repair branch, `feature/cooperative-stages-1-to-8`, is being used for the next implementation cycle. The first repair removes a duplicate `const roles` declaration in the dashboard renderer and adds a GitHub Actions JavaScript syntax check. These changes are not yet merged into `main` and have not been run against a deployed Apps Script backend.
+Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`. The branch includes implementation and source-level checks; `main` remains untouched. GitHub Actions checks JavaScript syntax and source-level security contracts. The backend has not been deployed to Apps Script and no live end-to-end tests have been performed.
 
-Implemented (source-level foundation; runtime testing still required):
-- Responsive login and member dashboard shell.
-- PWA manifest, service worker and IndexedDB request queue.
-- Apps Script database initialisation and first administrator bootstrap.
-- Login/session foundation, manual pending registration and Google Identity Services sign-in foundation (OAuth client ID configuration required).
-- Super Administrator approval/rejection of membership applications.
-- Committee recommendation, independent final approval, bank-matched contribution posting, loan/welfare disbursement and verified loan repayment workflows (runtime tests still required).
-- Super Administrator member creation and multiple-role assignment/revocation.
-- Role-restricted pending request view.
-- Manual recording and leadership visibility of bank transaction alerts.
-- Role-restricted four-ledger balance view.
-- Member-only posted transaction history; cooperative-wide balances and aggregate financial totals are returned only to accounts with an assigned official role (never to ordinary MEMBER accounts).
-- Database design, workflow, deployment and test documentation.
+Implemented in source (runtime testing still required):
+- Manual self-registration and Google sign-in foundation; both require Super Administrator approval and no staff number.
+- Super Administrator member approval/rejection, member creation and multiple-role assignment/revocation.
+- Four separate ledgers with audited opening-balance setup.
+- Configurable contribution categories.
+- Committee recommendation, independent final approval, bank-matched contribution verification, loan/welfare disbursement and verified loan repayments.
+- General expense request, independent approval and bank-matched posting.
+- Independently approved paired ledger transfers.
+- Transaction reversal requests with compensating entries and safeguards for loans/transfers.
+- Officials-only financial summaries, reports and audit history.
+- Manual and scheduled Google Drive spreadsheet backups.
+- Member-only transaction, request and loan history.
+- Offline IndexedDB queue, idempotent server processing, reconnect/focus retries, manual sync and Background Sync registration where supported.
 
-Still to build and test:
-- Ledger reversal workflow and formal configurable policy/approval thresholds.
-- Configurable loan interest/fees, eligibility rules and welfare policy (no values have been invented).
-- Configurable contribution categories and recurring deductions.
-- Basic officials-only financial reports and audit trail; manual and scheduled Drive database backups.
-- Independently approved paired ledger transfers and transaction reversal requests.
-- General expense approval and bank-matched posting.
-- Officials-only financial reports, audit log and manual/scheduled Google Drive spreadsheet backups.
-- Receipt/evidence uploads, account recovery, detailed period reports, ledger reversals, full end-to-end testing and independent security review remain outstanding.
+Still to build or complete:
+- Stronger password hashing/session architecture, account recovery and independent security review.
+- Configurable loan interest/fees, eligibility rules, welfare policy and approval thresholds; no values have been invented.
+- Receipt/evidence uploads, downloadable receipts, detailed date-filtered reports/exports and recurring deductions.
+- Direct bank integration (only possible through an approved bank interface).
+- Full Apps Script runtime, concurrency, recovery and end-to-end tests.
+- Live Apps Script and Cloudflare Pages deployment, which require the cooperative's own configuration and account authorisation.
 
 This build still uses a salted SHA-256 password hash and a cache-backed session token; these need stronger production hardening and independent review. It is an **early development build, not production-ready**. Do not use it to operate real cooperative funds or store real member financial data yet.
 
