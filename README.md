@@ -40,7 +40,7 @@ This build still uses a salted SHA-256 password hash and a cache-backed session 
 ## Development setup
 1. Create a Google Apps Script project at https://script.google.com.
 2. Copy `backend/Code.gs` into the Apps Script editor.
-3. Run `setupDatabase()` and approve the requested permissions. Save the spreadsheet URL from the execution log.
+3. Run `setupDatabase()` and approve the requested permissions. Save the spreadsheet URL from the execution log. After later backend schema updates, run `setupDatabase()` again; it appends missing headers without clearing existing rows.
 4. In Apps Script Project Settings → Script Properties, temporarily add `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (at least 12 characters).
 5. Run `createInitialAdmin()`. It clears those temporary properties after creating the account.
 6. Deploy as a Web App, executing as the deploying account. Choose the narrowest access setting that supports the cooperative's intended members.
