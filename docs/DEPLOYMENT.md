@@ -1,53 +1,64 @@
 # Deployment plan
 
-## Current state
+## Hosting architecture
 
-The implementation is on `feature/cooperative-stages-1-to-8`. It has not been merged into `main`, deployed to Google Apps Script, or published to Cloudflare Pages. Keep `main` unchanged until the branch has been reviewed and the remaining security work is accepted.
+- **Frontend:** Vercel static hosting, connected to the private GitHub repository `sheggun1/cooperative-`.
+- **Backend:** Google Apps Script Web App. Vercel does not replace or host this backend.
+- **Database:** Google Sheets, accessed only by Apps Script.
+- **Documents and scheduled backups:** Google Drive, accessed only by Apps Script.
 
-## 1. Review and merge
+The repository is being developed on `feature/cooperative-stages-1-to-8`. Keep `main` as the production branch. Vercel can create a Preview Deployment from the feature branch without merging it into `main`.
 
-1. Review the feature branch and its GitHub Actions checks.
-2. Merge only after the cooperative approves the changes.
-3. Do not deploy the old `main` branch and assume it contains these features.
+## 1. Vercel project connection
 
-## 2. Google Apps Script backend
+1. Sign in to Vercel and connect the GitHub account that can access the private repository.
+2. Add a project and import `sheggun1/cooperative-`.
+3. Set the **Production Branch** to `main`. Do not change it to the feature branch just to preview the work.
+4. Framework preset: **Other**.
+5. Root directory: repository root (`./`).
+6. Build command: leave blank (or use `exit 0` if the dashboard requires one).
+7. Output directory: leave blank / repository root. This is a plain HTML, CSS and JavaScript site; it does not need a framework build.
+8. Deploy the feature branch as a **Preview** when ready for review. A push to the feature branch should update its preview.
+9. Only after review and explicit approval should the feature branch be merged into `main` for Production.
+
+The repository includes `vercel.json` with basic security headers and cache rules. No paid Vercel features are required merely to serve this static frontend. Choose a paid plan only if you need its additional team, usage or governance features.
+
+## 2. Configure the Google Apps Script backend
+
+The frontend host and backend are separate. A Vercel deployment alone will not make login or financial workflows work.
 
 1. Create or open the cooperative's Apps Script project.
-2. Copy the complete `backend/Code.gs` file into the project, replacing the old backend source.
+2. Copy the complete `backend/Code.gs` file into the Apps Script editor.
 3. Run `setupDatabase()`. It creates new tables and appends missing headers to existing sheets; it does not clear existing rows.
-4. In **Project Settings → Script Properties**, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (12 or more characters) for the first setup only.
-5. Run `createInitialAdmin()`. The temporary setup properties are cleared after the account is created. Do not run this again if the initial administrator already exists.
-6. Create a Google Identity Services OAuth **Web application** client. Add the eventual Cloudflare Pages origin to its authorised JavaScript origins.
-7. Put that client ID in Apps Script Script Properties as `GOOGLE_CLIENT_ID`. The same public client ID must be placed in `assets/js/config.js` as `GOOGLE_CLIENT_ID`. Do not put a client secret in the frontend or repository.
-8. Deploy the Apps Script project as a Web App, executing as the cooperative's deploying account. Choose an access setting that allows intended members to reach the endpoint without exposing the spreadsheet itself.
-9. Copy the deployed Web App URL into `assets/js/config.js` as `API_URL`.
-10. When backend schema code changes later, copy the updated backend and run `setupDatabase()` again. The migration is additive; do not delete or recreate the spreadsheet.
+4. In **Project Settings → Script Properties**, set `INITIAL_ADMIN_EMAIL` and `INITIAL_ADMIN_PASSWORD` (12 or more characters) for first setup only.
+5. Run `createInitialAdmin()`. It clears those temporary properties after creating the account. Do not run this again if the initial administrator already exists.
+6. Create a Google Identity Services OAuth **Web application** client. Add the exact Vercel Preview and Production origins that will be used to **Authorised JavaScript origins**.
+7. Put the client ID in Apps Script Script Properties as `GOOGLE_CLIENT_ID`. The same public client ID goes in `assets/js/config.js` as `GOOGLE_CLIENT_ID`. Never put a client secret in the frontend or repository.
+8. Deploy Apps Script as a Web App, executing as the cooperative's deploying account. Choose an access setting that allows intended members to reach the endpoint without exposing the spreadsheet itself.
+9. Put the deployed Web App URL in `assets/js/config.js` as `API_URL`.
+10. After backend schema updates, copy the updated backend and run `setupDatabase()` again. The migration is additive; do not delete or recreate the spreadsheet.
 
-The first deployment may request Google authorisation for Sheets, Drive, URL Fetch and time-based backup triggers. Review and grant only the permissions needed for the cooperative's chosen features.
+The first deployment may request Google authorisation for Sheets, Drive, URL Fetch and time-based backup triggers. Review and grant only permissions needed by the cooperative's chosen features.
 
-## 3. Cloudflare Pages frontend (free-first)
+## 3. Environment configuration
 
-The repository is private. Do not make it public just to use GitHub Pages.
+Current frontend configuration is intentionally blank:
 
-1. Open **Workers & Pages** in the cooperative's Cloudflare account.
-2. Create a Pages project and import the private GitHub repository `sheggun1/cooperative-`.
-3. Select `main` as the production branch after the reviewed feature branch has been merged.
-4. For this plain HTML/CSS/JavaScript project, use build command `exit 0` and output directory `.` (repository root).
-5. Deploy and note the generated `pages.dev` origin.
-6. Add that exact origin to the Google OAuth Web client authorised JavaScript origins.
-7. Confirm `assets/js/config.js` contains the Apps Script Web App URL and the matching Google client ID before inviting members.
+```js
+window.COOP_CONFIG={API_URL:'',GOOGLE_CLIENT_ID:''};
+```
 
-No paid hosting plan is required for this basic static frontend deployment. Check current provider limits before scaling; do not approve paid upgrades without explicit agreement.
+The live Apps Script URL and Google OAuth client ID must be supplied by the cooperative administrator. Do not commit private credentials or client secrets. If separate Preview and Production backend settings are needed, configure them deliberately before enabling member access; never point a public preview at a live financial database.
 
-## 4. Verification before any real member data
+## 4. Verification before real member data
 
-Use sample accounts and test transactions. Complete every applicable item in `docs/TEST-CHECKLIST.md`, including membership approval, role isolation, bank matching, duplicate sync, independent approvals, transfers, reversals, reports and backups. Confirm that ordinary members cannot read cooperative-wide balances or another member's transactions.
+Use sample accounts and test transactions. Complete every applicable item in `docs/TEST-CHECKLIST.md`, including membership approval, role isolation, bank matching, duplicate sync, independent approvals, transfers, reversals, reports and backups. Confirm ordinary members cannot read cooperative-wide balances or another member's transactions.
 
-The current password hash is salted SHA-256 and sessions are cache-backed. These need stronger production hardening and independent security review. Background Sync is best-effort; offline sign-in after a browser restart is not supported. Do not use this prototype to operate real cooperative funds until these limitations and all runtime tests are addressed.
+The current password hash is salted SHA-256 and sessions are cache-backed. These need stronger production hardening and independent security review. Background Sync is best-effort; offline sign-in after a browser restart is not supported. Do not use this development build to operate real cooperative funds until these limitations and all runtime tests are addressed.
 
 ## Deployment safeguards
 
 - Never commit credentials, client secrets, bank details or real member data.
 - Do not publish the Google Sheet or its Drive folder.
-- Do not migrate to Firebase, paid hosting or a paid service without explicit approval.
-- No Apps Script or Cloudflare deployment has been performed by this branch automation.
+- Do not migrate to Firebase or another paid service without explicit approval.
+- No Vercel or Apps Script deployment is performed by a GitHub source change alone.
