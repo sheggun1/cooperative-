@@ -18,6 +18,7 @@ jobs:
           node --check assets/js/app.js
           node --check service-worker.js
           node --check tests/security-contract.test.js
+          node --check tests/gas-mock.test.js
           cp backend/Code.gs /tmp/cooperative-backend.js
           node --check /tmp/cooperative-backend.js
-          node --test tests/security-contract.test.js
+          node --test tests/security-contract.test.js tests/gas-mock.test.js
