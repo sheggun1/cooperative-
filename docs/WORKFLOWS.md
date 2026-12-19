@@ -39,3 +39,6 @@ Treasurer or Super Administrator can submit a general expense. Chairman or Super
 ## Reporting and backups
 
 Financial summaries are restricted to authorised officials. Audit history is visible only to Super Administrators and Auditors. A Super Administrator can create a Drive copy manually or configure daily/weekly scheduled database copies. Backups are copies of the Sheets database; uploaded Drive evidence is not yet implemented.
+
+
+Reversal safety: the backend verifies that paired transfer entries consist of one equal-value debit and one credit. Before reversing any incoming entry, it checks that the affected ledger still has sufficient available balance; it refuses a reversal that would make a fund negative and requires the fund position to be resolved first.
