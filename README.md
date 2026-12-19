@@ -3,7 +3,7 @@
 Free-first, offline-capable cooperative management PWA for a school staff cooperative.
 
 ## Technology
-- Frontend: HTML, CSS, JavaScript and GitHub Pages
+- Frontend: HTML, CSS, JavaScript and Cloudflare Pages (free tier; private repository supported)
 - Backend: Google Apps Script Web App
 - Database: Google Sheets
 - Documents: Google Drive (Drive upload workflow is not yet implemented)
@@ -29,3 +29,5 @@ Offline submissions remain pending until accepted by the server. Offline actions
 
 ## Administrative features in this development stage
 The Super Administrator can create member accounts and assign additional roles. Authorised leaders can inspect pending requests and bank alerts; authorised financial leaders can view the four ledger balances. Bank alerts are recorded as unreconciled notifications and do not post financial entries. This build does not yet implement final approvals, bank reconciliation, or ledger posting. Do not use it to operate live cooperative funds until those controls and independent testing are complete.
+
+See [Deployment plan](docs/DEPLOYMENT.md) before publishing.
