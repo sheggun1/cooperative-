@@ -16,7 +16,7 @@ Member submits a welfare request. Welfare Officer reviews it against the policy 
 Bank Alert Officer records or imports the bank's actual incoming/outgoing transaction notification. The alert becomes visible to authorised leaders with source, bank reference, amount, date and reconciliation status. Payment Verification Officer separately matches it to the bank statement/account record. For large transactions, Treasurer approval is additionally required before posting. A bank integration is only possible if the cooperative's bank provides an approved API/webhook or supported notification channel.
 
 ## Transparency
-Members can see their own records and aggregated cooperative totals. They cannot see another member's individual contribution amounts, loan details or personal information. Leadership views are permission-scoped and audited.
+Members can see only their own personal records and balances. Cooperative-wide balances and aggregate financial totals are restricted to authorised officials. Members cannot see another member's individual contribution amounts, loan details or personal information. Leadership views are permission-scoped and audited.
 
 ## Ledgers
 Maintain separate Members' Savings & Contributions, Loan Fund, Welfare Fund and General Expenses ledgers. Every entry has direction, amount, date, source, category, reference, actor and status. Ledger transfers are paired, approved entries. Corrections are reversals, never silent edits.
