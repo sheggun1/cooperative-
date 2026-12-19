@@ -3,7 +3,7 @@
 Sheets are central tables. Every row uses stable IDs and timestamps. Financial records should be changed through the backend, not edited manually during normal operations.
 
 ## Tables
-Members, Users, Roles, UserRoles, Requests, Transactions, Ledgers, BankAlerts, Approvals, Loans, Repayments, WelfareCases, Transfers, AuditLog, SyncInbox and Settings. Existing Sheets receive new columns at the end when setupDatabase() is rerun; existing rows are not reset.
+Members, Users, Roles, UserRoles, ContributionTypes, Requests, Transactions, Ledgers, BankAlerts, Approvals, Loans, Repayments, WelfareCases, Transfers, AuditLog, SyncInbox and Settings. Existing Sheets receive new columns at the end when setupDatabase() is rerun; existing rows are not reset.
 
 ## Four separate ledgers
 1. Members' Savings & Contributions
