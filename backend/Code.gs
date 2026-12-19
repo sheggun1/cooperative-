@@ -16,6 +16,7 @@ function doPost(e){
       case 'adminListMembers': data=adminListMembers_(body.token); break;
       case 'adminCreateMember': data=adminCreateMember_(body.token,d); break;
       case 'adminAssignRole': data=adminAssignRole_(body.token,d); break;
+      case 'adminRevokeRole': data=adminRevokeRole_(body.token,d); break;
       case 'leaderListRequests': data=leaderListRequests_(body.token); break;
       case 'recordBankAlert': data=recordBankAlert_(body.token,d); break;
       case 'leaderListBankAlerts': data=leaderListBankAlerts_(body.token); break;
@@ -74,9 +75,31 @@ function adminAssignRole_(token,d){
   audit_(actor.userId,'ROLE_ASSIGNED','User',user.userId,{}, {role:role.roleName,memberId:member.memberId});
   return {message:role.roleName+' assigned to '+member.fullName+'.'};
 }
+function adminRevokeRole_(token,d){
+  const actor=auth_(token);requireRole_(actor,['SUPER_ADMIN']);
+  const member=rows_('Members').find(m=>m.memberId===String(d.memberId||''));
+  const role=rows_('Roles').find(r=>r.roleName===String(d.roleName||'').toUpperCase());
+  if(!member||!role)throw Error('Member or role was not found.');
+  const user=rows_('Users').find(x=>x.memberId===member.memberId);if(!user)throw Error('Member login account not found.');
+  const assignment=rows_('UserRoles').find(x=>x.userId===user.userId&&x.roleId===role.roleId&&active_(x.active));
+  if(!assignment)throw Error('That role is not currently assigned.');
+  if(role.roleName==='SUPER_ADMIN'&&rows_('UserRoles').filter(x=>x.roleId===role.roleId&&active_(x.active)).length<=1)throw Error('At least one Super Administrator must remain active.');
+  update_('UserRoles','userId',user.userId,{active:false});
+  const sh=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName('UserRoles');
+  const data=sh.getDataRange().getValues(),headers=data[0],roleCol=headers.indexOf('roleId'),activeCol=headers.indexOf('active'),userCol=headers.indexOf('userId');
+  for(let i=1;i<data.length;i++)if(String(data[i][userCol])===String(user.userId)&&String(data[i][roleCol])===String(role.roleId)&&active_(data[i][activeCol]))sh.getRange(i+1,activeCol+1).setValue(false);
+  audit_(actor.userId,'ROLE_REVOKED','User',user.userId,{}, {role:role.roleName,memberId:member.memberId});
+  return {message:role.roleName+' revoked from '+member.fullName+'.'};
+}
 function leaderListRequests_(token){
-  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','AUDITOR']);
-  return rows_('Requests').filter(r=>r.status==='PENDING').map(r=>({requestId:r.requestId,type:r.requestType,amount:Number(r.amount),purpose:r.purpose,createdAt:r.createdAt,memberName:(rows_('Members').find(m=>m.memberId===r.memberId)||{}).fullName||'Member'}));
+  const u=auth_(token),roles=profile_(u).roles;
+  requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','AUDITOR']);
+  let list=rows_('Requests').filter(r=>r.status==='PENDING');
+  if(!roles.some(r=>['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','AUDITOR'].includes(r))){
+    const allowed=[];if(roles.includes('LOAN_COMMITTEE'))allowed.push('LOAN');if(roles.includes('WELFARE_OFFICER'))allowed.push('WELFARE');
+    list=list.filter(r=>allowed.includes(r.requestType));
+  }
+  return list.map(r=>({requestId:r.requestId,type:r.requestType,amount:Number(r.amount),purpose:r.purpose,createdAt:r.createdAt,memberName:(rows_('Members').find(m=>m.memberId===r.memberId)||{}).fullName||'Member'}));
 }
 function recordBankAlert_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','BANK_ALERT_OFFICER']);
