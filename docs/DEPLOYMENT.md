@@ -41,7 +41,7 @@ Google sign-in is not configured yet. Create a Google Identity Services OAuth **
 
 ## 4. Production readiness
 
-Do not use this development build for real member financial data or live approvals/disbursements yet. Remaining blockers include stronger password hashing, durable revocable sessions, independent security review, live Apps Script tests for every financial workflow, OAuth configuration, real-device/offline tests, and the cooperative's actual loan/welfare/fee/approval policies. Evidence uploads, account recovery and some reporting features are also not implemented.
+Do not use this development build for real member financial data or live approvals/disbursements yet. Remaining blockers include independent security review of the transitional iterated salted SHA-256 password hashing and durable sessions, live Apps Script tests for every financial workflow, OAuth configuration, real-device/offline tests, and the cooperative's actual loan/welfare/fee/approval policies. Evidence uploads, downloadable receipts and recurring deductions are not implemented.
 
 ## Safeguards
 
@@ -60,7 +60,7 @@ If the initial administrator account exists but its password is not accepted, do
 3. Add `ADMIN_PASSWORD_RESET` with a new password of at least 12 characters.
 4. Save the properties.
 5. In the Apps Script editor, select and run `resetSuperAdminPassword()` as the project owner, then complete Google's authorization prompt if shown.
-6. Confirm the execution log reports success. The function checks that the email belongs to exactly one active account with the active `SUPER_ADMIN` role, updates only its salted password hash, records an audit event, and clears both temporary reset properties after success.
+6. Confirm the execution log reports success. The function checks that the email belongs to exactly one active account with the active `SUPER_ADMIN` role, updates only the selected Super Administrator password hash, revokes that account's active sessions, records an audit event, and clears both temporary reset properties after success.
 7. Sign in with the new password.
 
 The reset function is a manual Apps Script editor function; it is not exposed as a public API action. If validation fails, it does not clear the temporary properties. Never put the password in GitHub, source code, logs, or chat. This reset does not alter member, ledger, contribution, or transaction records.
