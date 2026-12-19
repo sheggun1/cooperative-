@@ -158,7 +158,7 @@ function googleLogin_(d){
   const response=UrlFetchApp.fetch('https://oauth2.googleapis.com/tokeninfo?id_token='+encodeURIComponent(token),{muteHttpExceptions:true});
   if(response.getResponseCode()!==200)throw Error('Google sign-in could not be verified.');
   const claims=JSON.parse(response.getContentText());
-  if(claims.aud!==clientId||claims.email_verified!=='true'||!claims.sub||!claims.email)throw Error('Google account verification failed.');
+  if(claims.aud!==clientId||!['accounts.google.com','https://accounts.google.com'].includes(claims.iss)||Number(claims.exp)*1000<=Date.now()||claims.email_verified!=='true'||!claims.sub||!claims.email)throw Error('Google account verification failed.');
   const email=String(claims.email).toLowerCase(),sub=String(claims.sub),lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
     let u=rows_('Users').find(x=>x.googleSub===sub);
