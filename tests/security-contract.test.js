@@ -152,3 +152,9 @@ test('reversals validate paired transfer directions and prevent negative ledger 
   assert.match(backend, /originals\.filter\(x=>x\.direction==='OUT'\)\.length!==1/);
   assert.match(backend, /t\.direction==='IN'&&ledgerBalance_\(t\.ledger\)<Number\(t\.amount\)/);
 });
+
+test('public membership applications are throttled by email', () => {
+  assert.match(backend, /function checkRegistrationThrottle_\(email\)/);
+  assert.match(backend, /count>=5/);
+  assert.match(backend, /cache\.put\(key,String\(count\+1\),3600\)/);
+});
