@@ -183,3 +183,25 @@ test('Apps Script mock: project-owner recovery resets only an existing active Su
   assert.equal(app.post('login',{email:'admin@example.test',password:'NewAdminPassword456!'}).ok,true);
   assert.equal(app.context.PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD_RESET'),null);
 });
+
+
+test('Apps Script mock: in-app notifications are private to their intended member or official', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'}).data;
+  const registration=app.post('register',{fullName:'Notice Member',email:'notice@example.test',password:'MemberPassword123!'});
+  assert.equal(registration.ok,true);
+  const adminNotices=app.post('myNotifications',{},admin.token);
+  assert.ok(adminNotices.data.some(n=>n.title==='New membership application'));
+  const memberRow=app.post('adminListMembers',{},admin.token).data.find(m=>m.email==='notice@example.test');
+  app.post('adminReviewMembership',{memberId:memberRow.memberId,decision:'APPROVE'},admin.token);
+  const member=app.post('login',{email:'notice@example.test',password:'MemberPassword123!'}).data;
+  const notices=app.post('myNotifications',{},member.token);
+  const approval=notices.data.find(n=>n.title==='Membership approved');
+  assert.ok(approval);
+  assert.equal(app.post('markNotificationRead',{notificationId:approval.notificationId},admin.token).ok,false);
+  assert.equal(app.post('markNotificationRead',{notificationId:approval.notificationId},member.token).ok,true);
+  assert.equal(app.post('myNotifications',{},member.token).data.find(n=>n.notificationId===approval.notificationId).read,true);
+});
