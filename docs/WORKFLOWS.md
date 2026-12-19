@@ -19,7 +19,7 @@ Bank Alert Officer records or imports the bank's actual incoming/outgoing transa
 Members can see only their own personal records and balances. Cooperative-wide balances and aggregate financial totals are restricted to authorised officials. Members cannot see another member's individual contribution amounts, loan details or personal information. Leadership views are permission-scoped and audited.
 
 ## Ledgers
-Maintain separate Members' Savings & Contributions, Loan Fund, Welfare Fund and General Expenses ledgers. Every entry has direction, amount, date, source, category, reference, actor and status. Ledger transfers are paired, approved entries. Corrections are reversals, never silent edits.
+Maintain separate Members' Savings & Contributions, Loan Fund, Welfare Fund and General Expenses ledgers. The Super Administrator records each opening balance before the first posting; the backend locks that field once a ledger has posted activity. Every entry has direction, amount, date, source, category, reference, actor and status. Ledger transfers are paired, approved entries. Corrections are reversals, never silent edits.
 
 ## Offline and sync
 The device may queue contribution, loan and welfare requests. Every queued request carries a unique UUID. When online and authenticated, it is submitted to the backend; duplicate UUIDs return the original result rather than creating a second request. Failed items remain queued and visible. Official balances change only after server-side verification/approval/posting. Approvals, bank reconciliation, ledger posting and disbursement are online-only.
