@@ -45,6 +45,7 @@ function gasApp() {
     },
     ContentService:{MimeType:{JSON:'application/json'},createTextOutput(content){return {content,setMimeType(){return this;},getContent(){return this.content;}};}},
     MailApp:{sendEmail(message){context.sentEmails.push(message);}},
+    Session:{getScriptTimeZone(){return 'UTC';}},
     Logger:{log(){}}
   };
   vm.runInNewContext(fs.readFileSync('backend/Code.gs','utf8'),context,{filename:'Code.gs'});
