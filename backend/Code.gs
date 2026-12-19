@@ -639,7 +639,7 @@ function configureLoanReminders_(token){
   audit_(u.userId,'LOAN_REMINDERS_SCHEDULED','Settings','LOAN_REMINDERS',{}, {frequency:'DAILY'});
   return {message:'Daily loan repayment reminders have been scheduled.'};
 }
-function scheduledLoanReminders_(){
+function scheduledLoanReminders_(){return locked_(function(){
   const today=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd');
   rows_('Loans').filter(l=>l.status==='ACTIVE'&&Number(l.outstanding||0)>0&&l.dueDate&&!l.reminderSentAt).forEach(l=>{
     const due=String(l.dueDate).slice(0,10),days=Math.floor((new Date(due+'T00:00:00').getTime()-new Date(today+'T00:00:00').getTime())/86400000);
@@ -649,7 +649,7 @@ function scheduledLoanReminders_(){
       audit_('SYSTEM','LOAN_REPAYMENT_REMINDER_SENT','Loan',l.loanId,{}, {dueDate:due,daysUntilDue:days});
     }
   });
-}
+});}
 
 function listAnnouncements_(token){
   auth_(token);const now=Date.now();
