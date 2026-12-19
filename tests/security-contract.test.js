@@ -146,3 +146,9 @@ test('frontend HTML has all required control targets referenced by render', () =
 test('database inserts follow the actual migrated sheet header order', () => {
   assert.match(backend, /function add_\(n,o\)[\s\S]*?getRange\(1,1,1,s\.getLastColumn\(\)\)[\s\S]*?headers\.map\(k=>o\[k\]/);
 });
+
+test('reversals validate paired transfer directions and prevent negative ledger balances', () => {
+  assert.match(backend, /originals\.filter\(x=>x\.direction==='IN'\)\.length!==1/);
+  assert.match(backend, /originals\.filter\(x=>x\.direction==='OUT'\)\.length!==1/);
+  assert.match(backend, /t\.direction==='IN'&&ledgerBalance_\(t\.ledger\)<Number\(t\.amount\)/);
+});
