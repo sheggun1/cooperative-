@@ -13,7 +13,7 @@ Free-first, offline-capable cooperative management PWA for a school staff cooper
 
 Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`; `main` remains untouched. The Apps Script Web App URL supplied by the cooperative administrator is configured in `assets/js/config.js`. A Vercel Preview deployment from the feature branch is READY, and the deployed HTML, JavaScript, CSS, manifest and service-worker assets returned HTTP 200. The backend URL has not yet passed a live API health or end-to-end test. Google OAuth is not configured.
 
-GitHub Actions validates frontend/backend/service-worker JavaScript syntax and runs source-level security contracts plus mocked Apps Script workflow tests. The latest completed run before the current cache-version refresh passed 44 tests; the newest commit is being checked.
+GitHub Actions validates frontend/backend/service-worker JavaScript syntax and runs source-level security contracts plus mocked Apps Script workflow tests. The latest completed full-workflow CI run passed 44 tests. The feature branch has a READY Vercel Preview; this does not mean the Apps Script backend has been deployed or live-tested.
 
 ## Implemented in source (runtime testing still required)
 
