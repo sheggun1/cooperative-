@@ -130,7 +130,7 @@ test('Apps Script mock: incoming bank match posts only to the named member ledge
   const one=app.post('login',{email:members[0].email,password:'MemberPassword123!'}).data;
   const two=app.post('login',{email:members[1].email,password:'MemberPassword123!'}).data;
   const request=app.post('submitRequest',{id:'contribution-1',action:'contribution',amount:5000,category:'Monthly savings'},one.token);
-  assert.equal(request.ok,true);
+  assert.equal(request.ok,true,JSON.stringify(request));
   const alert=app.post('recordBankAlert',{direction:'IN',amount:5000,bankReference:'BANK-IN-001'},admin.token);
   assert.equal(alert.ok,true);
   const verified=app.post('verifyContribution',{requestId:request.data.requestId,bankReference:'BANK-IN-001'},two.token);
