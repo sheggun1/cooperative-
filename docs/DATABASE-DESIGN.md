@@ -17,7 +17,7 @@ Transfers between ledgers require authorised approval and paired entries. Posted
 A user can hold multiple roles: SUPER_ADMIN, CHAIRMAN, TREASURER, SECRETARY, LOAN_COMMITTEE, WELFARE_OFFICER, PAYMENT_VERIFIER, BANK_ALERT_OFFICER, AUDITOR and MEMBER. Role permissions must be checked on the server. A person cannot approve their own request; high-value transactions need independent approval.
 
 ## Privacy and audit
-Members see their own transactions and personal balances. Other members' individual contributions remain private. Cooperative-wide totals are aggregated. Bank alert entry and payment verification are separate duties. Receipts are not proof of bank settlement. Record role changes, approvals, verifications, postings and reversals in the audit log.
+Members see their own transactions and personal balances. Other members' individual contributions remain private. Cooperative-wide balances and aggregate financial totals are returned only to accounts assigned an official role; ordinary MEMBER accounts do not receive these figures from the API and do not see the officials-only dashboard panel. Bank alert entry and payment verification are separate duties. Receipts are not proof of bank settlement. Record role changes, approvals, verifications, postings and reversals in the audit log.
 
 ## Offline rules
 Offline requests are queued in IndexedDB with UUID idempotency keys. The server rejects duplicate keys. Offline requests do not affect official balances. Approvals, verification, posting and disbursement require an online server-confirmed action.
