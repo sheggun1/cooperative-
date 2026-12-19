@@ -17,6 +17,7 @@ function doPost(e){
       case 'me': {const u=auth_(body.token);data={profile:profile_(u),summary:summary_(u)};break;}
       case 'submitRequest': data=submit_(body.token,d); break;
       case 'myTransactions': data=myTransactions_(body.token); break;
+      case 'myRequests': data=myRequests_(body.token); break;
       case 'myLoans': data=myLoans_(body.token); break;
       case 'verifyLoanRepayment': data=verifyLoanRepayment_(body.token,d); break;
       case 'adminListMembers': data=adminListMembers_(body.token); break;
@@ -93,6 +94,7 @@ function verifyLoanRepayment_(token,d){return locked_(function(){
   return {message:'Bank-matched loan repayment posted. Remaining balance: ₦'+remaining.toLocaleString('en-NG')};
 });}
 
+function myRequests_(token){const u=auth_(token);return rows_('Requests').filter(r=>r.memberId===u.memberId).slice(-30).reverse().map(r=>({date:r.createdAt,type:r.requestType,amount:Number(r.amount),status:r.status,purpose:r.purpose,bankReference:r.bankReference||''}));}
 function submit_(token,d){
   const u=auth_(token),m=rows_('Members').find(x=>x.memberId===u.memberId);if(!m)throw Error('Member record not found.');
   const key=String(d.id||d.idempotencyKey||uid_()),lock=LockService.getScriptLock();lock.waitLock(20000);
