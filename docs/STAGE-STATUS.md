@@ -11,15 +11,16 @@ This tracker separates code work from deployment and operational verification. A
 | 5 | Loan, repayment, welfare and general-expense workflows | Core request/review/approval/payment flows are implemented. Interest, fees, eligibility, welfare rules and approval thresholds remain configurable policy work and must be supplied by the cooperative. |
 | 6 | Bank alerts, verification, transfers and reversals | Manual bank alert recording, bank-matched postings, paired transfers and compensating reversals are implemented. Mock tests cover contribution verification and transfer/reversal balance restoration; remaining loan/welfare/expense paths still need live workflow tests. |
 | 7 | Offline-first queue, audit and backups | IndexedDB queue, idempotent server sync, reconnect/focus retries, best-effort Background Sync, audit log and Drive backup scheduling are implemented in source. Browser/device behaviour and Drive triggers still need live tests. |
-| 8 | Regression tests, documentation and deployment readiness | GitHub Actions has passed the 31-test suite (27 source contracts and 4 mocked Apps Script tests) on the tested feature commit. Final deployment validation is blocked on the cooperative's Apps Script project, Google OAuth client ID, Cloudflare account connection and a real-device test cycle. |
+| 8 | Regression tests, documentation and deployment readiness | GitHub Actions has passed the 31-test suite (27 source contracts and 4 mocked Apps Script tests) on the tested feature commit. The front-end now has Vercel static-host configuration, app branding, a PWA install icon, responsive styling and accessible in-app data-entry dialogs. GitHub Actions includes frontend DOM/PWA/Vercel contract tests. Final deployment validation is blocked on the cooperative's Apps Script project, Google OAuth client ID, Vercel account connection and a real-device test cycle. |
 
 ## Must remain open before live financial use
 
 - Replace salted SHA-256 password storage with a production-grade password hashing approach and replace cache-only sessions with a durable, revocable session design.
 - Complete a security review, including role combinations, abuse limits, session expiry, concurrency, backups and recovery.
 - Test every financial path against a real Apps Script deployment and a non-production Google Sheet.
-- Configure and test OAuth, Apps Script Web App access and Cloudflare Pages.
+- Configure and test OAuth, Apps Script Web App access and Vercel Preview/Production deployments.
 - Confirm the cooperative's actual loan, welfare, contribution, fee and approval policies before enabling policy-dependent decisions.
 - Add receipt/evidence upload, account recovery, member notifications and period-based exports if the cooperative requires them.
+- Finish real-device usability checks for every member and official workflow, including dialog validation and accessible navigation.
 
 **Safety status:** this is still a development build. Do not load real member financial data or use it to approve, receive, or disburse real cooperative funds until the open items above are completed.
