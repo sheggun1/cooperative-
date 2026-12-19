@@ -33,6 +33,8 @@ function doPost(e){
       case 'ledgerSummary': data=ledgerSummary_(body.token); break;
       case 'financialReport': data=financialReport_(body.token); break;
       case 'auditLog': data=auditLog_(body.token); break;
+      case 'createBackup': data=createBackup_(body.token); break;
+      case 'configureBackup': data=configureBackup_(body.token,d); break;
       default: throw Error('Unsupported action.');
     }
     return out({ok:true,data});
@@ -286,6 +288,26 @@ function ledgerSummary_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
   return rows_('Ledgers').map(l=>{const posted=rows_('Transactions').filter(t=>t.ledger===l.ledgerName&&t.status==='POSTED');const balance=Number(l.openingBalance||0)+posted.reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);return{name:l.ledgerName,balance};});
 }
+
+
+function backupDatabase_(){
+  const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Database is not configured.');
+  const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd_HH-mm');
+  const copy=DriveApp.getFileById(id).makeCopy('Staff Cooperative Backup '+stamp);
+  audit_('SYSTEM','DATABASE_BACKUP_CREATED','DriveFile',copy.getId(),{}, {name:copy.getName()});
+  return {fileId:copy.getId(),name:copy.getName()};
+}
+function createBackup_(token){const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);const r=backupDatabase_();return {message:'Database backup created in Google Drive: '+r.name};}
+function configureBackup_(token,d){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  const frequency=String(d.frequency||'').toUpperCase();if(!['DAILY','WEEKLY'].includes(frequency))throw Error('Choose DAILY or WEEKLY backup frequency.');
+  ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='scheduledBackup_').forEach(t=>ScriptApp.deleteTrigger(t));
+  const builder=ScriptApp.newTrigger('scheduledBackup_').timeBased();if(frequency==='DAILY')builder.everyDays(1).create();else builder.everyWeeks(1).create();
+  PropertiesService.getScriptProperties().setProperty('BACKUP_FREQUENCY',frequency);
+  audit_(u.userId,'BACKUP_SCHEDULE_CONFIGURED','Settings','BACKUP_FREQUENCY',{}, {frequency});
+  return {message:frequency+' automatic database backups have been scheduled.'};
+}
+function scheduledBackup_(){backupDatabase_();}
 
 function financialReport_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
