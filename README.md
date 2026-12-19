@@ -13,7 +13,7 @@ Free-first, offline-capable cooperative management PWA for a school staff cooper
 
 Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`; `main` remains untouched. The Apps Script Web App URL supplied by the cooperative administrator is configured in `assets/js/config.js`. A Vercel Preview deployment from the feature branch is READY, and the deployed HTML, JavaScript, CSS, manifest and service-worker assets returned HTTP 200. The backend URL has not yet passed a live API health or end-to-end test. Google OAuth is not configured.
 
-GitHub Actions validates frontend/backend/service-worker JavaScript syntax and runs source-level security contracts plus mocked Apps Script workflow tests. The latest checked configured-backend commit passed its GitHub Actions workflow.
+GitHub Actions validates frontend/backend/service-worker JavaScript syntax and runs source-level security contracts plus mocked Apps Script workflow tests. The latest completed run before the current cache-version refresh passed 44 tests; the newest commit is being checked.
 
 ## Implemented in source (runtime testing still required)
 
@@ -25,17 +25,20 @@ GitHub Actions validates frontend/backend/service-worker JavaScript syntax and r
 - General expense request, independent approval and bank-matched posting.
 - Independently approved paired ledger transfers.
 - Transaction reversal requests with compensating entries and safeguards for loans/transfers.
-- Officials-only financial summaries, reports and audit history.
+- Officials-only financial summaries, date-filtered ledger reports with transaction detail, CSV export and audit history.
 - Manual and scheduled Google Drive spreadsheet backups, plus an owner-operated schema-validated restore procedure.
-- Member-only transaction, request and loan history.\n- Recipient-scoped in-app notifications for membership, requests, verification, disbursement and bank alerts.\n- Super Administrator-published announcements with optional expiry and member notifications.\n- Treasurer-configured loan due-date reminders, without inventing repayment or interest policies.
+- Member-only transaction, request and loan history.
+- Account recovery using expiring email codes, iterated salted password hashes and durable revocable sessions (independent security review still required).
+- Recipient-scoped in-app notifications for membership, requests, verification, disbursement and bank alerts.
+- Super Administrator-published announcements with optional expiry and member notifications.
+- Treasurer-configured loan due-date reminders, without inventing repayment or interest policies.
 - Responsive dashboard navigation, accessible in-app data-entry dialogs and automatic recent-activity loading.
 - Offline IndexedDB queue for contribution, loan, welfare and repayment requests; idempotent server sync, reconnect/focus retries, manual sync and best-effort Background Sync. Offline approvals and offline sign-in after a browser restart are not supported.
 
 ## Still to build or complete
 
-- Password recovery by expiring email code, salted iterative password hashing, and durable revocable sessions; independent security review is still required.
 - Configurable loan interest/fees, eligibility rules, welfare policy and approval thresholds; no values have been invented.
-- Receipt/evidence uploads, downloadable receipts, detailed date-filtered reports/exports and recurring deductions.
+- Receipt/evidence uploads, downloadable receipts and recurring deductions.
 - Direct bank integration (only possible through an approved bank interface).
 - Full Apps Script runtime, concurrency, recovery and end-to-end tests.
 - Google OAuth setup and real-device/offline verification.
