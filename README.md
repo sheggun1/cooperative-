@@ -33,7 +33,7 @@ GitHub Actions validates frontend/backend/service-worker JavaScript syntax and r
 
 ## Still to build or complete
 
-- Stronger password hashing/session architecture, account recovery and independent security review.
+- Password recovery by expiring email code, salted iterative password hashing, and durable revocable sessions; independent security review is still required.
 - Configurable loan interest/fees, eligibility rules, welfare policy and approval thresholds; no values have been invented.
 - Receipt/evidence uploads, downloadable receipts, detailed date-filtered reports/exports and recurring deductions.
 - Direct bank integration (only possible through an approved bank interface).
