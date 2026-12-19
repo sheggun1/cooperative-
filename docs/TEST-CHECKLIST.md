@@ -31,12 +31,19 @@ Run these tests only with sample accounts and test data.
 - [ ] Welfare Officer-only users see welfare requests, not loan request details.
 - [ ] Only authorised leadership roles can see bank alerts and ledger summaries.
 
+## Reporting and backups
+- [ ] Ordinary members cannot access financial reports or audit history.
+- [ ] Super Administrator and Auditor can view audit history.
+- [ ] Manual database backup creates a Drive copy.
+- [ ] Daily/weekly backup trigger can be configured by Super Administrator only.
+
 ## Offline queue
 - [ ] Submit a test request while online and confirm it appears as pending.
 - [ ] Submit while offline and confirm it remains queued on the device.
 - [ ] Reconnect and confirm the request syncs once.
 - [ ] Retry the same idempotency key and confirm no duplicate request is created.
 - [ ] Reuse an idempotency key with altered data and confirm the backend rejects it.
+- [ ] Confirm Background Sync is registered where supported and foreground reconnect/focus retries remain available.
 - [ ] Confirm offline requests never change posted balances.
 
 ## Approvals and bank-matched postings
@@ -49,6 +56,19 @@ Run these tests only with sample accounts and test data.
 - [ ] Loan/welfare disbursement requires an exact outgoing bank alert match and sufficient fund balance.
 - [ ] Loan repayment is submitted by the member and verified by an authorised officer against an incoming bank alert.
 - [ ] Repeated approval, verification or disbursement calls cannot post duplicate transactions.
+
+## Expense, transfer and reversal controls
+- [ ] General expense requester cannot approve their own request.
+- [ ] Expense disbursement requires a matching outgoing bank alert and sufficient General Expenses balance.
+- [ ] Ledger transfer requester cannot approve their own transfer.
+- [ ] Ledger transfer posts exactly one debit and one credit of equal amount.
+- [ ] A transfer cannot be posted if the source ledger lacks funds.
+- [ ] Reversal requester cannot approve their own reversal.
+- [ ] Reversal creates compensating entries and preserves original transactions.
+- [ ] Reversal of a ledger transfer reverses both paired entries.
+- [ ] Loan disbursement reversal is blocked if repayments have occurred.
+- [ ] Loan repayment reversal restores the outstanding balance.
+- [ ] Duplicate reversal requests cannot cause duplicate postings.
 
 ## Bank and ledger controls
 - [ ] Bank Alert Officer can record an incoming and outgoing alert.
