@@ -594,7 +594,7 @@ function requestPasswordReset_(d){
 }
 function completePasswordReset_(d){return locked_(function(){
   const email=String(d.email||'').trim().toLowerCase(),code=String(d.code||'').trim().toUpperCase(),password=String(d.newPassword||'');
-  if(!/^\\S+@\\S+\\.\\S+$/.test(email)||code.length<6||password.length<12)throw Error('Enter your email, reset code and a new password of at least 12 characters.');
+  if(!/^\S+@\S+\.\S+$/.test(email)||code.length<6||password.length<12)throw Error('Enter your email, reset code and a new password of at least 12 characters.');
   const u=rows_('Users').find(x=>x.email===email&&x.status==='ACTIVE');if(!u)throw Error('The reset request is invalid or expired.');
   const reset=rows_('PasswordResets').filter(x=>x.userId===u.userId&&!x.usedAt).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
   if(!reset||new Date(reset.expiresAt).getTime()<=Date.now()||Number(reset.attempts||0)>=5)throw Error('The reset request is invalid or expired.');
