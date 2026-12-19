@@ -27,7 +27,7 @@ GitHub Actions validates frontend/backend/service-worker JavaScript syntax and r
 - Transaction reversal requests with compensating entries and safeguards for loans/transfers.
 - Officials-only financial summaries, reports and audit history.
 - Manual and scheduled Google Drive spreadsheet backups, plus an owner-operated schema-validated restore procedure.
-- Member-only transaction, request and loan history.\n- Recipient-scoped in-app notifications for membership, requests, verification, disbursement and bank alerts.\n- Super Administrator-published announcements with optional expiry and member notifications.
+- Member-only transaction, request and loan history.\n- Recipient-scoped in-app notifications for membership, requests, verification, disbursement and bank alerts.\n- Super Administrator-published announcements with optional expiry and member notifications.\n- Treasurer-configured loan due-date reminders, without inventing repayment or interest policies.
 - Responsive dashboard navigation, accessible in-app data-entry dialogs and automatic recent-activity loading.
 - Offline IndexedDB queue for contribution, loan, welfare and repayment requests; idempotent server sync, reconnect/focus retries, manual sync and best-effort Background Sync. Offline approvals and offline sign-in after a browser restart are not supported.
 
