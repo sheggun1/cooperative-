@@ -83,3 +83,28 @@ test('login has a bounded failed-attempt throttle', () => {
   assert.match(backend, /attempts>=8/);
   assert.match(backend, /cache\.put\(key,String\(attempts\+1\),900\)/);
 });
+
+test('general expenses are independently approved before disbursement', () => {
+  assert.match(backend, /function submitExpense_\(token,d\)/);
+  assert.match(backend, /The expense requester cannot approve their own expense/);
+  assert.match(backend, /r\.requestType==='EXPENSE'\?LEDGER_NAMES\[3\]/);
+});
+
+test('transaction reversals preserve original entries and require a different approver', () => {
+  assert.match(backend, /function requestTransactionReversal_\(token,d\)/);
+  assert.match(backend, /The reversal requester cannot approve the reversal/);
+  assert.match(backend, /reversalOf:t\.transactionId/);
+  assert.match(backend, /reversalTransactionId:id/);
+});
+
+test('background sync is registered when supported, with foreground retry fallback', () => {
+  assert.match(app, /r\.sync\?\.register\('coop-sync'\)/);
+  assert.match(app, /e\.data\?\.type==='COOP_SYNC'/);
+  assert.match(backend, /old\.payloadHash!==payloadHash/);
+});
+
+test('backup scheduling is restricted to Super Administrators', () => {
+  assert.match(backend, /function configureBackup_\(token,d\)[\s\S]*?requireRole_\(u,\['SUPER_ADMIN'\]\)/);
+  assert.match(backend, /everyDays\(1\)/);
+  assert.match(backend, /everyWeeks\(1\)/);
+});
