@@ -17,7 +17,9 @@ Implemented (source-level foundation; runtime testing still required):
 - Responsive login and member dashboard shell.
 - PWA manifest, service worker and IndexedDB request queue.
 - Apps Script database initialisation and first administrator bootstrap.
-- Login/session foundation and member request submission.
+- Login/session foundation, manual pending registration and Google Identity Services sign-in foundation (OAuth client ID configuration required).
+- Super Administrator approval/rejection of membership applications.
+- Committee recommendation, independent final approval, bank-matched contribution posting, loan/welfare disbursement and verified loan repayment workflows (runtime tests still required).
 - Super Administrator member creation and multiple-role assignment/revocation.
 - Role-restricted pending request view.
 - Manual recording and leadership visibility of bank transaction alerts.
@@ -26,10 +28,8 @@ Implemented (source-level foundation; runtime testing still required):
 - Database design, workflow, deployment and test documentation.
 
 Still to build and test:
-- Formal multi-stage approvals and separation-of-duties enforcement.
-- Payment verification/reconciliation and immutable ledger posting/reversals.
-- Loan terms, approvals, disbursement and repayments.
-- Welfare policy, approvals and payments.
+- Ledger reversal workflow and formal configurable policy/approval thresholds.
+- Configurable loan interest/fees, eligibility rules and welfare policy (no values have been invented).
 - Configurable contribution categories and recurring deductions.
 - Full audit/reporting screens, receipt/evidence uploads, account recovery, backups and security hardening.
 
