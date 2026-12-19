@@ -14,7 +14,7 @@ Run these tests only with sample accounts and test data.
 - [ ] Super Administrator can create a member and assign more than one role.
 - [ ] Revoking one role does not revoke the member's other roles.
 - [ ] Last active Super Administrator cannot be revoked.
-- [ ] Expired or invalid session tokens are rejected.
+- [ ] Expired or invalid session tokens are rejected.\n- [ ] Logout revokes the current durable session.\n- [ ] Successful password recovery uses a single-use, expiring email code.\n- [ ] Incorrect recovery codes are rate-limited and do not change passwords.\n- [ ] Password reset revokes all active sessions.\n- [ ] Legacy password hashes upgrade after successful sign-in.
 
 ## Membership approval
 - [ ] Manual self-registration creates PENDING membership without requiring a staff number.
@@ -87,7 +87,7 @@ Run these tests only with sample accounts and test data.
 - [ ] Strong password hashing and durable session architecture.
 - [ ] Configurable loan interest/fees, eligibility, welfare rules and high-value approval thresholds.
 - [ ] Receipt/evidence uploads and downloadable receipts.
-- [ ] Account recovery and external email/SMS notifications.
+- [ ] External SMS notifications; email delivery depends on Apps Script MailApp quotas and configuration.
 - [ ] Detailed date-filtered reports and exports; recurring deductions.
 - [ ] Official bank integration, if the bank supports an approved interface.
 - [ ] End-to-end Apps Script runtime, concurrency and recovery tests.
