@@ -545,7 +545,7 @@ function scheduledBackup_(){backupDatabase_();}
 function financialReport_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
   d=d||{};const from=String(d.from||''),to=String(d.to||'');
-  const validDate=s=>!s||/^\\d{4}-\\d{2}-\\d{2}$/.test(s);
+  const validDate=s=>!s||/^\d{4}-\d{2}-\d{2}$/.test(s);
   if(!validDate(from)||!validDate(to)||(from&&to&&from>to))throw Error('Choose a valid report date range.');
   const all=rows_('Transactions').filter(t=>t.status==='POSTED');
   const day=t=>String(t.createdAt||'').slice(0,10);
