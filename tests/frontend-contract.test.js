@@ -42,3 +42,10 @@ test('Vercel static hosting config has baseline security headers and config cach
   }
   assert.ok(vercel.headers.some(rule => rule.source === '/assets/js/config.js' && rule.headers.some(h => h.key === 'Cache-Control' && h.value === 'no-store')));
 });
+
+test('login and registration password fields have working show-password toggles', () => {
+  assert.ok(html.includes('data-toggle-password="password"'));
+  assert.ok(html.includes('data-toggle-password="regPassword"'));
+  assert.ok(app.includes("field.type=toggle.checked?'text':'password'"));
+  assert.ok(css.includes('.show-password'));
+});
