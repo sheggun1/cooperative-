@@ -37,7 +37,7 @@ Still to build and test:
 - Officials-only financial reports, audit log and manual/scheduled Google Drive spreadsheet backups.
 - Receipt/evidence uploads, account recovery, detailed period reports, ledger reversals, full end-to-end testing and independent security review remain outstanding.
 
-This is an **early development build, not production-ready**. Do not use it to operate real cooperative funds or store real member financial data yet.
+This build still uses a salted SHA-256 password hash and a cache-backed session token; these need stronger production hardening and independent review. It is an **early development build, not production-ready**. Do not use it to operate real cooperative funds or store real member financial data yet.
 
 ## Development setup
 1. Create a Google Apps Script project at https://script.google.com.
