@@ -38,6 +38,7 @@ function doPost(e){
       case 'recordBankAlert': data=recordBankAlert_(body.token,d); break;
       case 'leaderListBankAlerts': data=leaderListBankAlerts_(body.token); break;
       case 'ledgerSummary': data=ledgerSummary_(body.token); break;
+      case 'setLedgerOpeningBalance': data=setLedgerOpeningBalance_(body.token,d); break;
       case 'financialReport': data=financialReport_(body.token); break;
       case 'auditLog': data=auditLog_(body.token); break;
       case 'createBackup': data=createBackup_(body.token); break;
@@ -366,6 +367,19 @@ function leaderListBankAlerts_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR']);
   return rows_('BankAlerts').slice(-100).reverse().map(a=>({direction:a.direction,amount:Number(a.amount),bankReference:a.bankReference,narration:a.narration,transactionDate:a.transactionDate,reconciliationStatus:a.reconciliationStatus}));
 }
+
+function setLedgerOpeningBalance_(token,d){return locked_(function(){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  const name=String(d.ledgerName||''),ledger=rows_('Ledgers').find(x=>x.ledgerName===name),amount=Number(d.amount);
+  if(!ledger)throw Error('Ledger not found.');
+  if(!Number.isFinite(amount)||amount<0)throw Error('Opening balance must be zero or a positive amount.');
+  if(rows_('Transactions').some(t=>t.ledger===name&&t.status==='POSTED'))throw Error('Opening balance is locked after the first posted transaction. Use an approved adjustment/reversal workflow.');
+  const before=Number(ledger.openingBalance||0);
+  update_('Ledgers','ledgerId',ledger.ledgerId,{openingBalance:amount});
+  audit_(u.userId,'LEDGER_OPENING_BALANCE_SET','Ledger',ledger.ledgerId,{openingBalance:before},{openingBalance:amount});
+  return {message:'Opening balance saved for '+name+'.'};
+});}
+
 function ledgerBalance_(name){const l=rows_('Ledgers').find(x=>x.ledgerName===name);if(!l)throw Error('Ledger not configured: '+name);return Number(l.openingBalance||0)+rows_('Transactions').filter(t=>t.ledger===name&&t.status==='POSTED').reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);}
 function ledgerSummary_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
