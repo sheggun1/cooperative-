@@ -70,7 +70,7 @@ function resetSuperAdminPassword(){
     const props=PropertiesService.getScriptProperties();
     const email=String(props.getProperty('ADMIN_PASSWORD_RESET_EMAIL')||'').trim().toLowerCase();
     const password=String(props.getProperty('ADMIN_PASSWORD_RESET')||'');
-    if(!email||!/^\\S+@\\S+\\.\\S+$/.test(email))throw Error('Set a valid ADMIN_PASSWORD_RESET_EMAIL in Script Properties.');
+    if(!email||!/^\S+@\S+\.\S+$/.test(email))throw Error('Set a valid ADMIN_PASSWORD_RESET_EMAIL in Script Properties.');
     if(password.length<12)throw Error('Set ADMIN_PASSWORD_RESET to a password of at least 12 characters.');
     const matches=rows_('Users').filter(u=>String(u.email||'').trim().toLowerCase()===email&&u.status==='ACTIVE');
     if(matches.length!==1)throw Error('Exactly one active account for that email must exist before resetting.');
