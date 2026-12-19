@@ -3,7 +3,7 @@
 Free-first, offline-capable cooperative management PWA for a school staff cooperative.
 
 ## Technology
-- Frontend: HTML, CSS, JavaScript and Cloudflare Pages (free tier; private GitHub repository supported)
+- Frontend: HTML, CSS, JavaScript and Vercel static hosting (private GitHub repository)
 - Backend: Google Apps Script Web App
 - Database: Google Sheets
 - Documents: Google Drive (evidence uploads are not yet implemented)
@@ -45,7 +45,7 @@ This build still uses a salted SHA-256 password hash and a cache-backed session 
 5. Run `createInitialAdmin()`. It clears those temporary properties after creating the account.
 6. Deploy as a Web App, executing as the deploying account. Choose the narrowest access setting that supports the cooperative's intended members.
 7. Put the deployed Web App URL in `assets/js/config.js`.
-8. Follow [the Cloudflare Pages deployment plan](docs/DEPLOYMENT.md). Do not make this repository public to host it.
+8. Follow [the Vercel deployment plan](docs/DEPLOYMENT.md). Do not make this repository public to host it.
 
 The Apps Script backend is separate from the frontend host. Keep its source in this repository and copy backend changes into the Apps Script project when updated. Never commit credentials, bank details or private member data.
 
