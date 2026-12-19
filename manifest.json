@@ -1,0 +1,10 @@
+{
+  "name": "Staff Cooperative Portal",
+  "short_name": "Cooperative",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f8f6",
+  "theme_color": "#123c35",
+  "description": "Staff cooperative savings, loans and welfare portal",
+  "icons": []
+}
