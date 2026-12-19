@@ -7,7 +7,7 @@ Cloudflare Pages supports private GitHub repositories and offers a free plan. Co
 1. Open Workers & Pages and create a Pages project.
 2. Choose Import an existing Git repository and authorise access only to this repository.
 3. Select `sheggun1/cooperative-` and production branch `main`.
-4. For this plain HTML/CSS/JS app, use build command `exit 0` and output directory `/` (repository root).
+4. For this plain HTML/CSS/JS app, use build command `exit 0` and output directory `.` (repository root).
 5. Deploy and copy the generated `pages.dev` address into your deployment notes.
 
 Do not add Cloudflare API tokens or Google credentials to the repository. No paid plan is required for the basic static frontend deployment; check current provider limits before scaling.
