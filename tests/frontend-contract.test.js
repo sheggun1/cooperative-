@@ -49,3 +49,11 @@ test('login and registration password fields have working show-password toggles'
   assert.ok(app.includes("field.type=toggle.checked?'text':'password'"));
   assert.ok(css.includes('.show-password'));
 });
+
+
+test('financial report offers date filters and CSV export controls', () => {
+  assert.ok(html.includes('id="reportFrom"'));
+  assert.ok(html.includes('id="reportTo"'));
+  assert.ok(app.includes("data-action==='export-financial-report'") || app.includes("kind==='export-financial-report'"));
+  assert.ok(app.includes('cooperative-financial-report.csv'));
+});
