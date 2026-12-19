@@ -114,3 +114,8 @@ test('contribution categories are administrator-managed and member requests use 
   assert.match(backend, /function adminSetContributionType_\(token,d\)/);
   assert.match(backend, /Choose an active contribution category configured by the administrator/);
 });
+
+test('opening balances are set only by Super Admin before ledger postings', () => {
+  assert.match(backend, /function setLedgerOpeningBalance_\(token,d\)/);
+  assert.match(backend, /Opening balance is locked after the first posted transaction/);
+});
