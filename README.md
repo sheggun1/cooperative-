@@ -25,7 +25,7 @@ Implemented in source (runtime testing still required):
 - Officials-only financial summaries, reports and audit history.
 - Manual and scheduled Google Drive spreadsheet backups.
 - Member-only transaction, request and loan history.
-- Offline IndexedDB queue, idempotent server processing, reconnect/focus retries, manual sync and Background Sync registration where supported.
+- Offline IndexedDB queue, idempotent server processing, reconnect/focus retries, manual sync and Background Sync registration where supported. Offline approvals and offline sign-in after a browser restart are not supported; queued work syncs after the member reconnects and signs in.
 
 Still to build or complete:
 - Stronger password hashing/session architecture, account recovery and independent security review.
