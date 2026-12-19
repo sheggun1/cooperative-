@@ -30,3 +30,12 @@ Agree written contribution categories, loan interest/fees and eligibility, welfa
 ## Implemented workflow scope and limitations
 
 The current development branch includes pending membership applications, verified Google token sign-in (requires the cooperative's own Google OAuth client ID), committee recommendation, independent final approval, bank-alert-matched contribution verification, loan/welfare disbursement, and loan repayment verification. Loan interest, fees, eligibility rules, welfare criteria and high-value thresholds remain unconfigured; no policy values are assumed. The current Google token verification uses Google's tokeninfo endpoint and should receive independent security review before production. The app does not yet provide direct bank integration, uploaded evidence, full reports, account recovery or automated backup.
+
+
+## General expenses, transfers and reversals
+
+Treasurer or Super Administrator can submit a general expense. Chairman or Super Administrator independently approves it, and a separate Treasurer/Super Administrator records payment only after matching an outgoing bank alert. Ledger transfers require a separate approver, sufficient source balance and paired entries. Transaction corrections use a reversal request and independent approval; original entries remain in the ledger history. Loan disbursement reversals are blocked if repayments or balance changes exist, and loan repayment reversals restore the outstanding principal.
+
+## Reporting and backups
+
+Financial summaries are restricted to authorised officials. Audit history is visible only to Super Administrators and Auditors. A Super Administrator can create a Drive copy manually or configure daily/weekly scheduled database copies. Backups are copies of the Sheets database; uploaded Drive evidence is not yet implemented.
