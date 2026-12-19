@@ -10,7 +10,10 @@ Free-first, offline-capable cooperative management PWA for a school staff cooper
 - Offline queue: IndexedDB and Service Worker
 
 ## Current development status
-Implemented:
+
+A repair branch, `feature/cooperative-stages-1-to-8`, is being used for the next implementation cycle. The first repair removes a duplicate `const roles` declaration in the dashboard renderer and adds a GitHub Actions JavaScript syntax check. These changes are not yet merged into `main` and have not been run against a deployed Apps Script backend.
+
+Implemented (source-level foundation; runtime testing still required):
 - Responsive login and member dashboard shell.
 - PWA manifest, service worker and IndexedDB request queue.
 - Apps Script database initialisation and first administrator bootstrap.
