@@ -288,4 +288,7 @@ test('Apps Script mock: period report calculates carried-forward opening and clo
   assert.equal(ledger.balance,65);
   assert.equal(ledger.transactionCount,2);
   assert.equal(report.data.transactions.length,2);
+  assert.ok(Array.isArray(report.data.memberContributions));
+  assert.ok(Array.isArray(report.data.loanAccounts));
+  assert.ok(Array.isArray(report.data.requestBreakdown));
 });
