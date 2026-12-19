@@ -17,6 +17,8 @@ function doPost(e){
       case 'me': {const u=auth_(body.token);data={profile:profile_(u),summary:summary_(u)};break;}
       case 'submitRequest': data=submit_(body.token,d); break;
       case 'myTransactions': data=myTransactions_(body.token); break;
+      case 'myLoans': data=myLoans_(body.token); break;
+      case 'recordLoanRepayment': data=recordLoanRepayment_(body.token,d); break;
       case 'adminListMembers': data=adminListMembers_(body.token); break;
       case 'adminCreateMember': data=adminCreateMember_(body.token,d); break;
       case 'adminAssignRole': data=adminAssignRole_(body.token,d); break;
@@ -47,6 +49,25 @@ function myTransactions_(token){
   const u=auth_(token),own=rows_('Transactions').filter(t=>t.memberId===u.memberId&&t.status==='POSTED').slice(-30).reverse();
   return own.map(t=>({date:t.createdAt,ledger:t.ledger,direction:t.direction,amount:Number(t.amount),category:t.category,reference:t.reference}));
 }
+
+function myLoans_(token){const u=auth_(token);return rows_('Loans').filter(l=>l.memberId===u.memberId).map(l=>({loanId:l.loanId,principal:Number(l.principal||0),outstanding:Number(l.outstanding||0),termMonths:Number(l.termMonths||0),status:l.status}));}
+function recordLoanRepayment_(token,d){return locked_(function(){
+  const actor=auth_(token),loan=rows_('Loans').find(x=>x.loanId===String(d.loanId||'')&&x.memberId===actor.memberId);
+  if(!loan||loan.status!=='ACTIVE')throw Error('Active loan not found for your account.');
+  const amount=Number(d.amount),ref=String(d.bankReference||'').trim();
+  if(!Number.isFinite(amount)||amount<=0||amount>Number(loan.outstanding||0)||!ref)throw Error('Enter a valid repayment amount and bank reference.');
+  const alert=rows_('BankAlerts').find(a=>String(a.bankReference)===ref&&a.reconciliationStatus==='UNRECONCILED');
+  if(!alert||alert.direction!=='IN'||Number(alert.amount)!==amount)throw Error('No unreconciled incoming bank alert matches this repayment reference and amount.');
+  if(alert.recordedBy===actor.userId)throw Error('The person who recorded the bank alert cannot verify this repayment.');
+  const txid=uid_(),now=new Date().toISOString(),remaining=Number(loan.outstanding)-amount;
+  add_('Transactions',{transactionId:txid,memberId:actor.memberId,ledger:LEDGER_NAMES[1],direction:'IN',amount,category:'Loan repayment',reference:ref,status:'POSTED',createdAt:now,verifiedBy:actor.userId,approvedBy:actor.userId});
+  add_('Repayments',{repaymentId:uid_(),loanId:loan.loanId,amount,transactionId:txid,paymentDate:now});
+  update_('Loans','loanId',loan.loanId,{outstanding:remaining,status:remaining<=0?'PAID':'ACTIVE'});
+  update_('BankAlerts','alertId',alert.alertId,{reconciliationStatus:'RECONCILED'});
+  audit_(actor.userId,'LOAN_REPAYMENT_POSTED','Transaction',txid,{}, {loanId:loan.loanId,amount,remaining,bankReference:ref});
+  return {message:'Bank-matched loan repayment posted. Remaining balance: ₦'+remaining.toLocaleString('en-NG')};
+});}
+
 function submit_(token,d){const u=auth_(token),m=rows_('Members').find(x=>x.memberId===u.memberId);if(!['contribution','loan','welfare'].includes(d.action))throw Error('Invalid request type.');const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a valid positive amount.');const key=String(d.id||d.idempotencyKey||uid_()),lock=LockService.getScriptLock();lock.waitLock(20000);try{const old=rows_('SyncInbox').find(x=>x.idempotencyKey===key);if(old){if(old.memberId!==m.memberId||old.payloadHash!==hash_(JSON.stringify(d),'sync'))throw Error('This offline request identifier was already used for a different request.');return JSON.parse(old.result);}const r={requestId:uid_(),memberId:m.memberId,requestType:d.action.toUpperCase(),amount,category:String(d.category||''),purpose:String(d.note||d.purpose||''),status:'PENDING',bankReference:String(d.bankReference||''),repaymentMonths:Number(d.repaymentMonths||0),createdAt:new Date().toISOString(),idempotencyKey:key};add_('Requests',r);const result={requestId:r.requestId,status:'PENDING',message:'Received for review. Official balances are unchanged.'};add_('SyncInbox',{idempotencyKey:key,memberId:m.memberId,payloadHash:hash_(JSON.stringify(d),'sync'),result:JSON.stringify(result),receivedAt:new Date().toISOString()});audit_(u.userId,'REQUEST_SUBMITTED','Request',r.requestId,{},r);return result;}finally{lock.releaseLock();}}
 
 
