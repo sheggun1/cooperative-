@@ -120,7 +120,7 @@ function googleLogin_(d){
     return {status:'ACTIVE',token:sessionToken,profile:profile_(u),summary:summary_(u)};
   } finally {lock.releaseLock();}
 }
-function adminReviewMembership_(token,d){
+function adminReviewMembershipUnlocked_(token,d){
   const actor=auth_(token);requireRole_(actor,['SUPER_ADMIN']);
   const member=rows_('Members').find(m=>m.memberId===String(d.memberId||''));if(!member)throw Error('Membership application not found.');
   if((member.approvalStatus||'APPROVED')!=='PENDING')throw Error('This application has already been reviewed.');if(member.memberId===actor.memberId)throw Error('You cannot approve or reject your own membership application.');
@@ -139,6 +139,9 @@ function adminReviewMembership_(token,d){
   return {message:decision==='APPROVE'?'Membership approved. The member can now sign in.':'Membership application rejected.'};
 }
 
+function adminReviewMembership_(token,d){return locked_(function(){return adminReviewMembershipUnlocked_(token,d);});}
+function adminAssignRole_(token,d){return locked_(function(){return adminAssignRoleUnlocked_(token,d);});}
+function adminRevokeRole_(token,d){return locked_(function(){return adminRevokeRoleUnlocked_(token,d);});}
 function hasRole_(u,names){const p=profile_(u);return p.roles.some(r=>names.includes(r));}
 function requireRole_(u,names){if(!hasRole_(u,names))throw Error('You are not authorised to perform this action.');}
 function adminListMembers_(token){
@@ -157,6 +160,7 @@ function adminCreateMember_(token,d){
   if(rows_('Users').some(x=>String(x.email).toLowerCase()===email))throw Error('An account with this email already exists.');
   const lock=LockService.getScriptLock();lock.waitLock(20000);
   try{
+    if(rows_('Users').some(x=>String(x.email).toLowerCase()===email))throw Error('An account with this email already exists.');
     const memberId=uid_(),userId=uid_(),salt=uid_();
     add_('Members',{memberId,staffNo:'',fullName:name,email,phone:String(d.phone||''),status:'ACTIVE',joinedAt:new Date().toISOString(),approvalStatus:'APPROVED',approvedAt:new Date().toISOString(),approvedBy:actor.userId});
     add_('Users',{userId,memberId,email,passwordHash:hash_(password,salt),passwordSalt:salt,status:'ACTIVE'});
@@ -166,7 +170,7 @@ function adminCreateMember_(token,d){
     return {memberId,userId,message:'Member account created. Share the temporary password securely.'};
   } finally {lock.releaseLock();}
 }
-function adminAssignRole_(token,d){
+function adminAssignRoleUnlocked_(token,d){
   const actor=auth_(token);requireRole_(actor,['SUPER_ADMIN']);
   const member=rows_('Members').find(m=>m.memberId===String(d.memberId||''));
   const role=rows_('Roles').find(r=>r.roleName===String(d.roleName||'').toUpperCase()&&active_(r.active));
@@ -178,7 +182,7 @@ function adminAssignRole_(token,d){
   audit_(actor.userId,'ROLE_ASSIGNED','User',user.userId,{}, {role:role.roleName,memberId:member.memberId});
   return {message:role.roleName+' assigned to '+member.fullName+'.'};
 }
-function adminRevokeRole_(token,d){
+function adminRevokeRoleUnlocked_(token,d){
   const actor=auth_(token);requireRole_(actor,['SUPER_ADMIN']);
   const member=rows_('Members').find(m=>m.memberId===String(d.memberId||''));
   const role=rows_('Roles').find(r=>r.roleName===String(d.roleName||'').toUpperCase());
