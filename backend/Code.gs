@@ -1,6 +1,6 @@
 /* Cooperative API v0.1.0. Run setupDatabase(), then createInitialAdmin(). */
 const V='0.1.0', SESSION_SECONDS=21600;
-const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId']};
+const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId']};
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
@@ -301,7 +301,7 @@ function disburseRequestUnlocked_(token,d){
   add_('Transactions',{transactionId:txid,memberId:r.memberId,ledger,direction:'OUT',amount,category:r.requestType,reference:ref,status:'POSTED',createdAt:now,verifiedBy:actor.userId,approvedBy:r.approvedBy});
   update_('BankAlerts','alertId',alert.alertId,{reconciliationStatus:'RECONCILED'});
   update_('Requests','requestId',r.requestId,{status:'DISBURSED',disbursedBy:actor.userId,ledgerTransactionId:txid});
-  if(r.requestType==='LOAN')add_('Loans',{loanId:uid_(),memberId:r.memberId,principal:amount,interestRate:'',termMonths:Number(r.repaymentMonths||0),approvedAmount:amount,outstanding:amount,status:'ACTIVE'});
+  if(r.requestType==='LOAN')add_('Loans',{loanId:uid_(),memberId:r.memberId,principal:amount,interestRate:'',termMonths:Number(r.repaymentMonths||0),approvedAmount:amount,outstanding:amount,status:'ACTIVE',disbursementTransactionId:txid});
   audit_(actor.userId,'REQUEST_DISBURSED','Transaction',txid,{}, {requestId:r.requestId,ledger,amount,bankReference:ref});
   return {message:'Bank-matched disbursement posted to the '+ledger+' ledger.'};
 }
@@ -338,11 +338,11 @@ function ledgerSummary_(token){
 
 function listReversibleTransactions_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER','AUDITOR']);
-  return rows_('Transactions').filter(t=>t.status==='POSTED'&&!t.reversalTransactionId).slice(-100).reverse().map(t=>({transactionId:t.transactionId,ledger:t.ledger,direction:t.direction,amount:Number(t.amount),category:t.category,reference:t.reference,createdAt:t.createdAt}));
+  return rows_('Transactions').filter(t=>t.status==='POSTED'&&!t.reversalTransactionId&&!t.reversalOf).slice(-100).reverse().map(t=>({transactionId:t.transactionId,ledger:t.ledger,direction:t.direction,amount:Number(t.amount),category:t.category,reference:t.reference,createdAt:t.createdAt}));
 }
 function requestTransactionReversal_(token,d){return locked_(function(){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER']);
-  const t=rows_('Transactions').find(x=>x.transactionId===String(d.transactionId||'')&&x.status==='POSTED'&&!x.reversalTransactionId);
+  const t=rows_('Transactions').find(x=>x.transactionId===String(d.transactionId||'')&&x.status==='POSTED'&&!x.reversalTransactionId&&!x.reversalOf);
   if(!t)throw Error('Posted transaction not found or already reversed.');
   const reason=String(d.reason||'').trim();if(reason.length<5)throw Error('Provide a clear reason for the reversal.');
   if(t.category==='Ledger transfer'&& !t.reference)throw Error('Transfer record is incomplete and cannot be reversed safely.');
@@ -361,9 +361,9 @@ function approveTransactionReversal_(token,d){return locked_(function(){
   if(q.requestedBy===u.userId)throw Error('The reversal requester cannot approve the reversal.');
   const original=rows_('Transactions').find(x=>x.transactionId===q.transactionId&&x.status==='POSTED'&&!x.reversalTransactionId);if(!original)throw Error('Original transaction is no longer eligible for reversal.');
   let originals=[original];
-  if(original.category==='Ledger transfer')originals=rows_('Transactions').filter(x=>x.reference===original.reference&&x.category==='Ledger transfer'&&x.status==='POSTED'&&!x.reversalTransactionId);
+  if(original.category==='Ledger transfer'){originals=rows_('Transactions').filter(x=>x.reference===original.reference&&x.category==='Ledger transfer'&&x.status==='POSTED'&&!x.reversalTransactionId&&!x.reversalOf);if(originals.length!==2)throw Error('The paired transfer entries are incomplete; manual audit is required before reversal.');}
   if(original.category==='LOAN'&&original.direction==='OUT'){
-    const loan=rows_('Loans').find(x=>x.memberId===original.memberId&&Number(x.principal)===Number(original.amount)&&x.status==='ACTIVE');
+    const loan=rows_('Loans').find(x=>x.disbursementTransactionId===original.transactionId&&x.status==='ACTIVE');
     if(!loan||Number(loan.outstanding)!==Number(original.amount))throw Error('This loan has repayments or later balance changes. Reverse those first before reversing its disbursement.');
     update_('Loans','loanId',loan.loanId,{status:'REVERSED',outstanding:0});
   }
