@@ -18,7 +18,7 @@ The repository is being developed on `feature/cooperative-stages-1-to-8`. Keep `
 5. Root directory: repository root (`./`).
 6. Build command: leave blank (or use `exit 0` if the dashboard requires one).
 7. Output directory: leave blank / repository root. This is a plain HTML, CSS and JavaScript site; it does not need a framework build.
-8. Deploy the feature branch as a **Preview** when ready for review. A push to the feature branch should update its preview.
+8. A protected **Preview** deployment has been created from `feature/cooperative-stages-1-to-8` for review. Verify branch-specific Git deployment behaviour in Vercel before relying on automatic deployments; the current preview was explicitly deployed to the Preview target.
 9. Only after review and explicit approval should the feature branch be merged into `main` for Production.
 
 The repository includes `vercel.json` with basic security headers and cache rules. No paid Vercel features are required merely to serve this static frontend. Choose a paid plan only if you need its additional team, usage or governance features.
