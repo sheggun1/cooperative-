@@ -1,0 +1,23 @@
+# Cooperative database design
+
+Sheets are central tables. Every row uses stable IDs and timestamps. Financial records should be changed through the backend, not edited manually during normal operations.
+
+## Tables
+Members, Users, Roles, UserRoles, RolePermissions, ContributionTypes, Requests, Transactions, Ledgers, BankAlerts, Approvals, Loans, Repayments, WelfareCases, AuditLog, SyncInbox and Settings.
+
+## Four separate ledgers
+1. Members' Savings & Contributions
+2. Loan Fund
+3. Welfare Fund
+4. General Expenses
+
+Transfers between ledgers require authorised approval and paired entries. Posted entries are immutable; corrections use reversals linked to the original entry.
+
+## Roles
+A user can hold multiple roles: SUPER_ADMIN, CHAIRMAN, TREASURER, SECRETARY, LOAN_COMMITTEE, WELFARE_OFFICER, PAYMENT_VERIFIER, BANK_ALERT_OFFICER, AUDITOR and MEMBER. Role permissions must be checked on the server. A person cannot approve their own request; high-value transactions need independent approval.
+
+## Privacy and audit
+Members see their own transactions and personal balances. Other members' individual contributions remain private. Cooperative-wide totals are aggregated. Bank alert entry and payment verification are separate duties. Receipts are not proof of bank settlement. Record role changes, approvals, verifications, postings and reversals in the audit log.
+
+## Offline rules
+Offline requests are queued in IndexedDB with UUID idempotency keys. The server rejects duplicate keys. Offline requests do not affect official balances. Approvals, verification, posting and disbursement require an online server-confirmed action.
