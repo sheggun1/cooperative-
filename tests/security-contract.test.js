@@ -15,6 +15,8 @@ test('Google sign-in verifies the ID token audience and verified email', () => {
   assert.match(backend, /tokeninfo\?id_token=/);
   assert.match(backend, /claims\.aud!==clientId/);
   assert.match(backend, /claims\.email_verified!=='true'/);
+  assert.match(backend, /claims\.iss/);
+  assert.match(backend, /Number\(claims\.exp\)\*1000<=Date\.now\(\)/);
 });
 
 test('membership approval rejects self-approval and only activates approved users', () => {
