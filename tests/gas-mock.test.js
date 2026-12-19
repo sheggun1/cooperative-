@@ -225,3 +225,23 @@ test('Apps Script mock: password recovery emails a one-time code and revokes exi
   assert.equal(app.post('me',{},first.token).ok,false);
   assert.equal(app.post('login',{email:'admin@example.test',password:'BrandNewPassword789!'}).ok,true);
 });
+
+
+test('Apps Script mock: Super Admin announcements are visible to active members and notify recipients', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'}).data;
+  app.post('register',{fullName:'Announcement Member',email:'announcement@example.test',password:'MemberPassword123!'});
+  const memberRow=app.post('adminListMembers',{},admin.token).data.find(m=>m.email==='announcement@example.test');
+  app.post('adminReviewMembership',{memberId:memberRow.memberId,decision:'APPROVE'},admin.token);
+  const member=app.post('login',{email:'announcement@example.test',password:'MemberPassword123!'}).data;
+  assert.equal(app.post('adminCreateAnnouncement',{title:'Meeting notice',message:'The cooperative meeting is on Friday.'},member.token).ok,false);
+  assert.equal(app.post('adminCreateAnnouncement',{title:'Meeting notice',message:'The cooperative meeting is on Friday.'},admin.token).ok,true);
+  assert.equal(app.post('listAnnouncements',{},member.token).data.length,1);
+  assert.ok(app.post('myNotifications',{},member.token).data.some(n=>n.title==='Cooperative announcement: Meeting notice'));
+  const id=app.post('listAnnouncements',{},admin.token).data[0].announcementId;
+  assert.equal(app.post('adminSetAnnouncement',{announcementId:id,active:false},admin.token).ok,true);
+  assert.equal(app.post('listAnnouncements',{},member.token).data.length,0);
+});
