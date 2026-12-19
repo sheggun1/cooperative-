@@ -16,4 +16,4 @@ Do not add Cloudflare API tokens or Google credentials to the repository. No pai
 The backend remains a separate Apps Script Web App. Keep execution as the deploying cooperative account and choose the narrowest access setting that allows intended members to use it. Do not publish the spreadsheet or Drive folder. Add the deployed Web App URL to `assets/js/config.js` only after deployment.
 
 ## Before member data
-Use test accounts and sample transactions first. Confirm HTTPS, authentication, role checks, duplicate sync handling, access restrictions and backups. This prototype is not approved for live financial operation yet.
+Use test accounts and sample transactions first. Confirm HTTPS, manual and Google registration, membership approval, role checks, duplicate sync handling, bank-matched posting, paired transfers, access restrictions and Drive backups. Run the security-contract CI checks, then perform end-to-end tests with sample accounts. This prototype is not approved for live financial operation yet.
