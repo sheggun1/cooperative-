@@ -158,3 +158,12 @@ test('public membership applications are throttled by email', () => {
   assert.match(backend, /count>=5/);
   assert.match(backend, /cache\.put\(key,String\(count\+1\),3600\)/);
 });
+
+
+test('financial reports support server-side date filtering and return transaction details', () => {
+  assert.match(backend, /function financialReport_\(token,d\)/);
+  assert.match(backend, /day\(t\)>=from/);
+  assert.match(backend, /day\(t\)<=to/);
+  assert.match(backend, /transactions=all\.filter\(inPeriod\)/);
+  assert.match(app, /data-action="export-financial-report"/);
+});
