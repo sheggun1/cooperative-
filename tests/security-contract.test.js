@@ -140,3 +140,7 @@ test('frontend HTML has all required control targets referenced by render', () =
     assert.match(html, new RegExp('id="' + id + '"'), 'missing HTML element: ' + id);
   }
 });
+
+test('database inserts follow the actual migrated sheet header order', () => {
+  assert.match(backend, /function add_\(n,o\)[\s\S]*?getRange\(1,1,1,s\.getLastColumn\(\)\)[\s\S]*?headers\.map\(k=>o\[k\]/);
+});
