@@ -22,7 +22,7 @@ Implemented (source-level foundation; runtime testing still required):
 - Role-restricted pending request view.
 - Manual recording and leadership visibility of bank transaction alerts.
 - Role-restricted four-ledger balance view.
-- Member-only posted transaction history and aggregate cooperative contribution total.
+- Member-only posted transaction history; cooperative-wide balances and aggregate financial totals are returned only to accounts with an assigned official role (never to ordinary MEMBER accounts).
 - Database design, workflow, deployment and test documentation.
 
 Still to build and test:
