@@ -245,3 +245,24 @@ test('Apps Script mock: Super Admin announcements are visible to active members 
   assert.equal(app.post('adminSetAnnouncement',{announcementId:id,active:false},admin.token).ok,true);
   assert.equal(app.post('listAnnouncements',{},member.token).data.length,0);
 });
+
+
+test('Apps Script mock: scheduled loan reminders notify the borrower only once', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'}).data;
+  app.post('register',{fullName:'Reminder Member',email:'reminder@example.test',password:'MemberPassword123!'});
+  const memberRow=app.post('adminListMembers',{},admin.token).data.find(m=>m.email==='reminder@example.test');
+  app.post('adminReviewMembership',{memberId:memberRow.memberId,decision:'APPROVE'},admin.token);
+  const member=app.post('login',{email:'reminder@example.test',password:'MemberPassword123!'}).data;
+  const dueDate=new Date().toISOString().slice(0,10);
+  app.context.add_('Loans',{loanId:'loan-reminder-1',memberId:memberRow.memberId,principal:10000,outstanding:10000,status:'ACTIVE',dueDate,reminderDays:0});
+  assert.equal(app.post('listLoanReminders',{},member.token).ok,false);
+  assert.equal(app.post('listLoanReminders',{},admin.token).data.length,1);
+  app.context.scheduledLoanReminders_();
+  app.context.scheduledLoanReminders_();
+  const notices=app.post('myNotifications',{},member.token).data.filter(n=>n.title==='Loan repayment reminder');
+  assert.equal(notices.length,1);
+});
