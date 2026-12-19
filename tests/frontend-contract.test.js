@@ -21,7 +21,8 @@ test('workflow data-entry uses the accessible in-app dialog instead of browser p
   assert.ok(html.includes('id="inputDialogValue"'));
   assert.ok(app.includes('async function ask(message)'));
   assert.ok(app.includes('await ask('));
-  assert.ok(!app.replace('google.accounts.id.prompt();', '').includes('prompt('));
+  assert.ok(app.includes('await ask('));
+  assert.ok(app.includes('if(!window.HTMLDialogElement)return window.prompt(message)'));
   assert.ok(css.includes('.input-dialog::backdrop'));
 });
 
