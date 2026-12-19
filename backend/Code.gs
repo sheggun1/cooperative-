@@ -440,7 +440,8 @@ function approveTransactionReversal_(token,d){return locked_(function(){
   return {message:'Reversal posted. Original ledger entries remain in the audit history.'};
 });}
 
-function requestLedgerTransfer_(token,d){
+function requestLedgerTransfer_(token,d){return locked_(function(){return requestLedgerTransferUnlocked_(token,d);});}
+function requestLedgerTransferUnlocked_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','TREASURER']);
   const from=String(d.fromLedger||''),to=String(d.toLedger||''),amount=Number(d.amount),names=rows_('Ledgers').map(x=>x.ledgerName);
   if(!names.includes(from)||!names.includes(to)||from===to)throw Error('Choose two different configured ledgers.');
