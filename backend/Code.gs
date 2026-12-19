@@ -114,7 +114,7 @@ function googleLogin_(d){
       return {status:'PENDING',message:'Google account verified. Your membership is awaiting Super Administrator approval.'};
     }
     const member=rows_('Members').find(m=>m.memberId===u.memberId);
-    if(!member||member.status!=='ACTIVE'||u.status!=='ACTIVE'||(member.approvalStatus&&member.approvalStatus!=='APPROVED'))return {status:'PENDING',message:'Your membership is awaiting administrator approval.'};
+    if(member&&member.approvalStatus==='REJECTED'||u.status==='REJECTED')return {status:'REJECTED',message:'Your membership application was not approved. Please contact the cooperative administrator.'};if(!member||member.status!=='ACTIVE'||u.status!=='ACTIVE'||(member.approvalStatus&&member.approvalStatus!=='APPROVED'))return {status:'PENDING',message:'Your membership is awaiting administrator approval.'};
     const sessionToken=uid_()+uid_();CacheService.getScriptCache().put('s:'+sessionToken,u.userId,SESSION_SECONDS);
     update_('Users','userId',u.userId,{lastLoginAt:new Date().toISOString()});audit_(u.userId,'GOOGLE_LOGIN','User',u.userId,{},{});
     return {status:'ACTIVE',token:sessionToken,profile:profile_(u),summary:summary_(u)};
