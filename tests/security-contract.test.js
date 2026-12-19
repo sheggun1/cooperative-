@@ -1,0 +1,62 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const backend = fs.readFileSync('backend/Code.gs', 'utf8');
+const app = fs.readFileSync('assets/js/app.js', 'utf8');
+const html = fs.readFileSync('index.html', 'utf8');
+
+test('manual registration creates a pending member without a staff-number field', () => {
+  assert.match(backend, /function register_\(d\)[\s\S]*?status:'PENDING'[\s\S]*?approvalStatus:'PENDING'/);
+  assert.match(html, /id="regName"/);
+  assert.doesNotMatch(html, /id="staffNo"/);
+});
+
+test('Google sign-in verifies the ID token audience and verified email', () => {
+  assert.match(backend, /tokeninfo\?id_token=/);
+  assert.match(backend, /claims\.aud!==clientId/);
+  assert.match(backend, /claims\.email_verified!=='true'/);
+});
+
+test('membership approval rejects self-approval and only activates approved users', () => {
+  assert.match(backend, /You cannot approve or reject your own membership application/);
+  assert.match(backend, /approvalStatus:'APPROVED'/);
+});
+
+test('ordinary members do not receive cooperative-wide totals or ledger summaries', () => {
+  assert.match(backend, /if\(profile_\(u\)\.roles\.some\(r=>r!=='MEMBER'\)\)result\.cooperativeSummary/);
+  assert.match(backend, /function ledgerSummary_\(token\)[\s\S]*?requireRole_\(u,\['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR'\]\)/);
+});
+
+test('contributions require an incoming exact bank match and independent verifier', () => {
+  assert.match(backend, /alert\.direction!=='IN'\|\|Number\(alert\.amount\)!==Number\(r\.amount\)/);
+  assert.match(backend, /alert\.recordedBy===actor\.userId/);
+});
+
+test('loan and welfare disbursements require an outgoing match and available funds', () => {
+  assert.match(backend, /alert\.direction!=='OUT'\|\|Number\(alert\.amount\)!==amount/);
+  assert.match(backend, /ledgerBalance_\(ledger\)<amount/);
+  assert.match(backend, /r\.approvedBy===actor\.userId/);
+});
+
+test('loan repayments are verified by an authorised officer and credited to the borrower', () => {
+  assert.match(backend, /requireRole_\(actor,\['SUPER_ADMIN','PAYMENT_VERIFIER'\]\)/);
+  assert.match(backend, /memberId:r\.memberId,ledger:LEDGER_NAMES\[1\],direction:'IN',amount,category:'Loan repayment'/);
+});
+
+test('ledger transfers create paired entries and cannot be self-approved', () => {
+  assert.match(backend, /t\.requestedBy===u\.userId/);
+  assert.match(backend, /category:'Ledger transfer'/);
+  assert.match(backend, /outTransactionId:outId,inTransactionId:inId/);
+});
+
+test('offline submissions use a persistent queue and retry on reconnect', () => {
+  assert.match(app, /indexedDB\.open\(DB,1\)/);
+  assert.match(app, /window\.addEventListener\('online',online\)/);
+  assert.match(app, /async function sync\(\)/);
+});
+
+test('official audit and scheduled backup controls exist', () => {
+  assert.match(backend, /function auditLog_\(token\)[\s\S]*?requireRole_\(u,\['SUPER_ADMIN','AUDITOR'\]\)/);
+  assert.match(backend, /function configureBackup_\(token,d\)/);
+  assert.match(backend, /function scheduledBackup_\(\)/);
+});
