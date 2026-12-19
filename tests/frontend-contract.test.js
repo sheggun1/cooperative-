@@ -10,26 +10,26 @@ const worker = fs.readFileSync('service-worker.js', 'utf8');
 const vercel = JSON.parse(fs.readFileSync('vercel.json', 'utf8'));
 
 test('every frontend JavaScript DOM selector has a matching HTML element', () => {
-  const ids = new Set([...html.matchAll(/\\bid="([^"]+)"/g)].map(m => m[1]));
-  const selectors = [...new Set([...app.matchAll(/\\$\\(['"]#([^'"]+)['"]\\)/g)].map(m => m[1]))];
+  const ids = new Set([...html.matchAll(new RegExp('id="([^"]+)"', 'g'))].map(m => m[1]));
+  const selectors = [...new Set([...app.matchAll(new RegExp("\\$\\('#([^']+)'\\)", 'g'))].map(m => m[1]))];
   assert.ok(selectors.length >= 40, 'expected dashboard and workflow controls to be present');
   for (const id of selectors) assert.ok(ids.has(id), 'missing HTML element #' + id);
 });
 
 test('workflow data-entry uses the accessible in-app dialog instead of browser prompts', () => {
-  assert.match(html, /<dialog id="inputDialog"/);
-  assert.match(html, /id="inputDialogValue"/);
-  assert.match(app, /async function ask\\(message\\)/);
-  assert.match(app, /await ask\\(/);
-  assert.doesNotMatch(app.replace('google.accounts.id.prompt()', ''), /\\bprompt\\s*\\(/);
-  assert.match(css, /\\.input-dialog::backdrop/);
+  assert.ok(html.includes('<dialog id="inputDialog"'));
+  assert.ok(html.includes('id="inputDialogValue"'));
+  assert.ok(app.includes('async function ask(message)'));
+  assert.ok(app.includes('await ask('));
+  assert.ok(!app.replace('google.accounts.id.prompt()', '').includes('prompt('));
+  assert.ok(css.includes('.input-dialog::backdrop'));
 });
 
 test('PWA manifest has a named install icon and offline shell caches it', () => {
   assert.equal(manifest.name, 'Staff Cooperative Portal');
   assert.ok(manifest.icons.some(icon => icon.src === 'assets/icons/cooperative.svg'));
-  assert.match(worker, /coop-shell-v6/);
-  assert.match(worker, /assets\\/icons\\/cooperative\\.svg/);
+  assert.ok(worker.includes('coop-shell-v6'));
+  assert.ok(worker.includes('./assets/icons/cooperative.svg'));
   assert.ok(fs.existsSync('assets/icons/cooperative.svg'));
 });
 
