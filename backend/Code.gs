@@ -20,6 +20,7 @@ function doPost(e){
       case 'myRequests': data=myRequests_(body.token); break;
       case 'myLoans': data=myLoans_(body.token); break;
       case 'listContributionTypes': data=listContributionTypes_(body.token); break;
+      case 'adminListContributionTypes': data=adminListContributionTypes_(body.token); break;
       case 'adminAddContributionType': data=adminAddContributionType_(body.token,d); break;
       case 'adminSetContributionType': data=adminSetContributionType_(body.token,d); break;
       case 'verifyLoanRepayment': data=verifyLoanRepayment_(body.token,d); break;
@@ -79,6 +80,7 @@ function myTransactions_(token){
 
 
 function listContributionTypes_(token){auth_(token);return rows_('ContributionTypes').filter(x=>active_(x.active)).map(x=>({typeId:x.typeId,name:x.name}));}
+function adminListContributionTypes_(token){const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);return rows_('ContributionTypes').map(x=>({typeId:x.typeId,name:x.name,active:active_(x.active)}));}
 function adminAddContributionType_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
   const name=String(d.name||'').trim();if(name.length<2||name.length>60)throw Error('Category name must contain 2 to 60 characters.');
