@@ -60,3 +60,26 @@ test('official audit and scheduled backup controls exist', () => {
   assert.match(backend, /function configureBackup_\(token,d\)/);
   assert.match(backend, /function scheduledBackup_\(\)/);
 });
+
+test('general expenses require separate approval and bank-matched disbursement', () => {
+  assert.match(backend, /function submitExpense_\(token,d\)/);
+  assert.match(backend, /The expense requester cannot approve their own expense/);
+  assert.match(backend, /r\.requestType==='EXPENSE'\?LEDGER_NAMES\[3\]/);
+});
+
+test('ledger transfers are independently approved and paired', () => {
+  assert.match(backend, /function approveLedgerTransfer_\(token,d\)/);
+  assert.match(backend, /The person who requested a transfer cannot approve it/);
+  assert.match(backend, /outTransactionId:outId,inTransactionId:inId/);
+});
+
+test('transaction reversals preserve originals and require independent approval', () => {
+  assert.match(backend, /function requestTransactionReversal_\(token,d\)/);
+  assert.match(backend, /The reversal requester cannot approve the reversal/);
+  assert.match(backend, /reversalOf:t\.transactionId/);
+});
+
+test('login has a bounded failed-attempt throttle', () => {
+  assert.match(backend, /attempts>=8/);
+  assert.match(backend, /cache\.put\(key,String\(attempts\+1\),900\)/);
+});
