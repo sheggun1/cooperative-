@@ -11,14 +11,13 @@ Free-first, offline-capable cooperative management PWA for a school staff cooper
 
 ## Current development status
 
-Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`. The branch includes implementation and source-level checks; `main` remains untouched. GitHub Actions checks JavaScript syntax and source-level security contracts. The backend has not been deployed to Apps Script and no live end-to-end tests have been performed.
+Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`. The branch includes implementation and source-level checks; `main` remains untouched. GitHub Actions checks frontend, backend and service-worker JavaScript syntax, then runs source-level security contract tests. The backend has not been deployed to Apps Script and no live end-to-end tests have been performed.
 
 Implemented in source (runtime testing still required):
 - Manual self-registration and Google sign-in foundation; both require Super Administrator approval and no staff number.
 - Super Administrator member approval/rejection, member creation and multiple-role assignment/revocation.
 - Four separate ledgers with audited opening-balance setup.
 - Super Administrator-managed contribution categories.
-- Configurable contribution categories.
 - Committee recommendation, independent final approval, bank-matched contribution verification, loan/welfare disbursement and verified loan repayments.
 - General expense request, independent approval and bank-matched posting.
 - Independently approved paired ledger transfers.
