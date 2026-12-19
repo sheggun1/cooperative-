@@ -26,3 +26,6 @@ The Apps Script backend is separate from GitHub Pages. Keep its source in this r
 
 ## Financial safeguards to preserve
 Offline submissions remain pending until accepted by the server. Offline actions must never approve, verify, post or disburse money. Receipts are supporting evidence only, not proof of bank settlement. Bank SMS/email alerts require an official bank integration or manual recording by the designated Bank Alert Officer. Test with sample data before any real-money use.
+
+## Administrative features in this development stage
+The Super Administrator can create member accounts and assign additional roles. Authorised leaders can inspect pending requests and bank alerts; authorised financial leaders can view the four ledger balances. Bank alerts are recorded as unreconciled notifications and do not post financial entries. This build does not yet implement final approvals, bank reconciliation, or ledger posting. Do not use it to operate live cooperative funds until those controls and independent testing are complete.
