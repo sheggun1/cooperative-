@@ -31,7 +31,9 @@ Still to build and test:
 - Ledger reversal workflow and formal configurable policy/approval thresholds.
 - Configurable loan interest/fees, eligibility rules and welfare policy (no values have been invented).
 - Configurable contribution categories and recurring deductions.
-- Full audit/reporting screens, receipt/evidence uploads, account recovery, backups and security hardening.
+- Basic officials-only financial reports and audit trail; manual and scheduled Drive database backups.
+- Independently approved paired ledger transfers.
+- Receipt/evidence uploads, account recovery, detailed period reports, ledger reversals, full end-to-end testing and independent security review remain outstanding.
 
 This is an **early development build, not production-ready**. Do not use it to operate real cooperative funds or store real member financial data yet.
 
