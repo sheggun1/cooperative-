@@ -579,7 +579,10 @@ function createSession_(userId){
 }
 function requestPasswordReset_(d){
   const email=String(d.email||'').trim().toLowerCase();
-  if(!/^\\S+@\\S+\\.\\S+$/.test(email))throw Error('Enter a valid email address.');
+  if(!/^\S+@\S+\.\S+$/.test(email))throw Error('Enter a valid email address.');
+  const throttle=CacheService.getScriptCache(),key='password-reset:'+hash_(email,'reset');
+  const sent=Number(throttle.get(key)||0);if(sent>=3)throw Error('Too many reset requests. Please wait 15 minutes before trying again.');
+  throttle.put(key,String(sent+1),900);
   const u=rows_('Users').find(x=>x.email===email&&x.status==='ACTIVE');
   if(u){
     const code=uid_().replace(/[^A-Za-z0-9]/g,'').slice(0,8).toUpperCase(),salt=uid_(),now=new Date();
