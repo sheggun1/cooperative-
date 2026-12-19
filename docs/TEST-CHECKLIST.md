@@ -46,6 +46,12 @@ Run these tests only with sample accounts and test data.
 - [ ] Confirm Background Sync is registered where supported and foreground reconnect/focus retries remain available.
 - [ ] Confirm offline requests never change posted balances.
 
+## Configurable setup
+- [ ] Super Administrator can add, deactivate and reactivate contribution categories.
+- [ ] Members can submit contributions only under active configured categories when categories exist.
+- [ ] Super Administrator can set each opening balance before the first posted transaction.
+- [ ] Opening balances cannot be edited after a ledger has posted activity.
+
 ## Approvals and bank-matched postings
 - [ ] Loan Committee can recommend/decline loan requests; unrelated roles cannot.
 - [ ] Welfare Officer can recommend/decline welfare requests; unrelated roles cannot.
