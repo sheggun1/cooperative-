@@ -177,7 +177,7 @@ function leaderListRequests_(token){
   return list.map(r=>({requestId:r.requestId,type:r.requestType,amount:Number(r.amount),approvedAmount:Number(r.approvedAmount||0),status:r.status,bankReference:r.bankReference||'',purpose:r.purpose,createdAt:r.createdAt,memberName:(rows_('Members').find(m=>m.memberId===r.memberId)||{}).fullName||'Member'}));
 }
 
-function reviewRequest_(token,d){
+function reviewRequestUnlocked_(token,d){
   const actor=auth_(token),r=rows_('Requests').find(x=>x.requestId===String(d.requestId||''));if(!r)throw Error('Request not found.');
   if(r.status!=='PENDING')throw Error('This request is no longer awaiting committee review.');
   const required=r.requestType==='LOAN'?'LOAN_COMMITTEE':r.requestType==='WELFARE'?'WELFARE_OFFICER':'';
@@ -191,7 +191,7 @@ function reviewRequest_(token,d){
   audit_(actor.userId,'REQUEST_'+decision,'Request',r.requestId,{status:r.status},{status:decision==='RECOMMEND'?'RECOMMENDED':'DECLINED'});
   return {message:decision==='RECOMMEND'?'Recommendation recorded for final approval.':'Request declined at committee review.'};
 }
-function approveRequest_(token,d){
+function approveRequestUnlocked_(token,d){
   const actor=auth_(token),r=rows_('Requests').find(x=>x.requestId===String(d.requestId||''));if(!r||r.status!=='RECOMMENDED')throw Error('Only recommended requests can receive final approval.');
   requireRole_(actor,['SUPER_ADMIN','CHAIRMAN']);
   if(r.memberId===actor.memberId||r.reviewedBy===actor.userId)throw Error('Final approval must be independent of the applicant and committee reviewer.');
@@ -201,7 +201,7 @@ function approveRequest_(token,d){
   audit_(actor.userId,'REQUEST_APPROVED','Request',r.requestId,{status:r.status},{status:'APPROVED',approvedAmount:amount});
   return {message:'Final approval recorded. No money has been disbursed yet.'};
 }
-function verifyContribution_(token,d){
+function verifyContributionUnlocked_(token,d){
   const actor=auth_(token),r=rows_('Requests').find(x=>x.requestId===String(d.requestId||''));if(!r||r.requestType!=='CONTRIBUTION'||r.status!=='PENDING')throw Error('Contribution request is not awaiting verification.');
   requireRole_(actor,['SUPER_ADMIN','PAYMENT_VERIFIER']);
   if(r.memberId===actor.memberId)throw Error('You cannot verify your own contribution.');
@@ -216,7 +216,7 @@ function verifyContribution_(token,d){
   audit_(actor.userId,'CONTRIBUTION_VERIFIED_AND_POSTED','Transaction',txid,{}, {requestId:r.requestId,amount:Number(r.amount),bankReference:ref});
   return {message:'Bank-matched contribution verified and posted to the member savings ledger.'};
 }
-function disburseRequest_(token,d){
+function disburseRequestUnlocked_(token,d){
   const actor=auth_(token),r=rows_('Requests').find(x=>x.requestId===String(d.requestId||''));if(!r||r.status!=='APPROVED')throw Error('Only finally approved requests can be disbursed.');
   requireRole_(actor,['SUPER_ADMIN','TREASURER']);
   if(r.memberId===actor.memberId||r.reviewedBy===actor.userId||r.approvedBy===actor.userId)throw Error('Disbursement must be independent of the applicant, reviewer and final approver.');
@@ -234,6 +234,13 @@ function disburseRequest_(token,d){
   audit_(actor.userId,'REQUEST_DISBURSED','Transaction',txid,{}, {requestId:r.requestId,ledger,amount,bankReference:ref});
   return {message:'Bank-matched disbursement posted to the '+ledger+' ledger.'};
 }
+
+
+function locked_(fn){const lock=LockService.getScriptLock();lock.waitLock(20000);try{return fn();}finally{lock.releaseLock();}}
+function reviewRequest_(token,d){return locked_(function(){return reviewRequestUnlocked_(token,d);});}
+function approveRequest_(token,d){return locked_(function(){return approveRequestUnlocked_(token,d);});}
+function verifyContribution_(token,d){return locked_(function(){return verifyContributionUnlocked_(token,d);});}
+function disburseRequest_(token,d){return locked_(function(){return disburseRequestUnlocked_(token,d);});}
 
 function recordBankAlert_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','BANK_ALERT_OFFICER']);
