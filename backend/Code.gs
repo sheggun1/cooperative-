@@ -656,6 +656,22 @@ function markNotificationRead_(token,d){
   return {message:'Notification marked as read.'};
 }
 
+
+function authorizeMailApp(){return MailApp.getRemainingDailyQuota();}
+function restoreDatabaseFromBackup(){
+  const props=PropertiesService.getScriptProperties(),backupId=String(props.getProperty('RESTORE_BACKUP_FILE_ID')||''),currentId=String(props.getProperty('COOP_DB_ID')||'');
+  if(!backupId)throw Error('Set RESTORE_BACKUP_FILE_ID in Script Properties to the exact Google Sheets backup file ID first.');
+  if(!currentId||backupId===currentId)throw Error('The selected backup is missing or is already the active database.');
+  const backup=SpreadsheetApp.openById(backupId),names=Object.keys(T);
+  names.forEach(name=>{const sheet=backup.getSheetByName(name);if(!sheet)throw Error('Backup is missing the required sheet: '+name);const headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getValues()[0].map(String);const missing=T[name].filter(k=>!headers.includes(k));if(missing.length)throw Error('Backup sheet '+name+' is missing required columns: '+missing.join(', '));});
+  const snapshot=backupDatabase_();
+  audit_('SCRIPT_OWNER','DATABASE_RESTORE_STARTED','DriveFile',backupId,{activeDatabaseId:currentId},{preRestoreSnapshot:snapshot.fileId});
+  props.setProperty('COOP_DB_ID',backupId);
+  audit_('SCRIPT_OWNER','DATABASE_RESTORED','DriveFile',backupId,{activeDatabaseId:currentId},{restoredAt:new Date().toISOString(),preRestoreSnapshot:snapshot.fileId});
+  props.deleteProperty('RESTORE_BACKUP_FILE_ID');
+  return 'Database restored from the selected backup. A pre-restore snapshot was saved in Drive: '+snapshot.name;
+}
+
 function active_(v){return v===true||String(v).toLowerCase()==='true'||String(v)==='1';}
 function rows_(n){const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Run setupDatabase() first.');const s=SpreadsheetApp.openById(id).getSheetByName(n);if(!s||s.getLastRow()<2)return[];const a=s.getDataRange().getValues(),h=a.shift();return a.filter(r=>r.some(v=>v!=='')).map(r=>h.reduce((o,k,i)=>(o[k]=r[i],o),{}));}
 function add_(n,o){const s=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName(n);if(!s)throw Error('Database sheet not found: '+n);const headers=s.getRange(1,1,1,s.getLastColumn()).getValues()[0].map(String);s.appendRow(headers.map(k=>o[k]===undefined?'':o[k]));}
