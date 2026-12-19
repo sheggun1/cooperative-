@@ -14,7 +14,12 @@ Run these tests only with sample accounts and test data.
 - [ ] Super Administrator can create a member and assign more than one role.
 - [ ] Revoking one role does not revoke the member's other roles.
 - [ ] Last active Super Administrator cannot be revoked.
-- [ ] Expired or invalid session tokens are rejected.\n- [ ] Logout revokes the current durable session.\n- [ ] Successful password recovery uses a single-use, expiring email code.\n- [ ] Incorrect recovery codes are rate-limited and do not change passwords.\n- [ ] Password reset revokes all active sessions.\n- [ ] Legacy password hashes upgrade after successful sign-in.
+- [ ] Expired or invalid session tokens are rejected.
+- [ ] Logout revokes the current durable session.
+- [ ] Successful password recovery uses a single-use, expiring email code.
+- [ ] Incorrect recovery codes are rate-limited and do not change passwords.
+- [ ] Password reset revokes all active sessions.
+- [ ] Legacy password hashes upgrade after successful sign-in.
 
 ## Membership approval
 - [ ] Manual self-registration creates PENDING membership without requiring a staff number.
@@ -32,12 +37,36 @@ Run these tests only with sample accounts and test data.
 - [ ] Only authorised leadership roles can see bank alerts and ledger summaries.
 
 ## Reporting and backups
+- [ ] Date-filtered reports calculate a carried-forward opening balance and correct closing balance.
+- [ ] CSV export includes summary and transaction details and neutralises spreadsheet formula-injection cells.
 - [ ] Ordinary members cannot access financial reports or audit history.
 - [ ] Super Administrator and Auditor can view audit history.
 - [ ] Manual database backup creates a Drive copy.
-- [ ] Daily/weekly backup trigger can be configured by Super Administrator only.\n- [ ] Owner-operated restore validates backup sheets/columns and creates a pre-restore snapshot.\n- [ ] Restore is tested against a disposable copy before real recovery.\n- [ ] Apps Script owner authorises MailApp and verifies reset email delivery.
+- [ ] Daily/weekly backup trigger can be configured by Super Administrator only.
+- [ ] Owner-operated restore validates backup sheets/columns and creates a pre-restore snapshot.
+- [ ] Restore is tested against a disposable copy before real recovery.
+- [ ] Apps Script owner authorises MailApp and verifies reset email delivery.
 
-## Loan repayment reminders\n- [ ] Only Super Administrators/Treasurers can configure loan due dates.\n- [ ] Only Super Administrators can schedule the daily reminder trigger.\n- [ ] Due and overdue reminders are sent to the correct borrower once per configured due date.\n- [ ] Paid loans do not receive further reminders.\n\n## Announcements\n- [ ] Only Super Administrators can publish or archive announcements.\n- [ ] Active members can view published announcements.\n- [ ] Expired or archived announcements are hidden.\n- [ ] Publishing an announcement notifies active members.\n\n## In-app notifications\n- [ ] New membership applications notify Super Administrators only.\n- [ ] Membership decisions notify the affected applicant.\n- [ ] Loan, welfare, contribution and repayment requests notify the responsible officials.\n- [ ] Verification and disbursement outcomes notify the affected member.\n- [ ] Members cannot read or mark another member's notifications as read.\n\n## Offline queue
+## Loan repayment reminders
+- [ ] Only Super Administrators/Treasurers can configure loan due dates.
+- [ ] Only Super Administrators can schedule the daily reminder trigger.
+- [ ] Due and overdue reminders are sent to the correct borrower once per configured due date.
+- [ ] Paid loans do not receive further reminders.
+
+## Announcements
+- [ ] Only Super Administrators can publish or archive announcements.
+- [ ] Active members can view published announcements.
+- [ ] Expired or archived announcements are hidden.
+- [ ] Publishing an announcement notifies active members.
+
+## In-app notifications
+- [ ] New membership applications notify Super Administrators only.
+- [ ] Membership decisions notify the affected applicant.
+- [ ] Loan, welfare, contribution and repayment requests notify the responsible officials.
+- [ ] Verification and disbursement outcomes notify the affected member.
+- [ ] Members cannot read or mark another member's notifications as read.
+
+## Offline queue
 - [ ] Submit a test request while online and confirm it appears as pending.
 - [ ] Submit while offline and confirm it remains queued on the device.
 - [ ] Reconnect and confirm the request syncs once.
@@ -84,15 +113,15 @@ Run these tests only with sample accounts and test data.
 - [ ] Ledger balances include only POSTED transactions and opening balances.
 
 ## Not yet implemented / required before live use
-- [ ] Strong password hashing and durable session architecture.
+- [ ] Independent security review of the iterated password hashing and durable session architecture.
 - [ ] Configurable loan interest/fees, eligibility, welfare rules and high-value approval thresholds.
 - [ ] Receipt/evidence uploads and downloadable receipts.
 - [ ] External SMS notifications; email delivery depends on Apps Script MailApp quotas and configuration.
-- [ ] Detailed date-filtered reports and exports; recurring deductions.
+- [ ] Recurring deductions.
 - [ ] Official bank integration, if the bank supports an approved interface.
 - [ ] End-to-end Apps Script runtime, concurrency and recovery tests.
 - [ ] Independent security review and actual deployment validation.
 
 ## Automated checks
 
-GitHub Actions runs JavaScript syntax checks, 27 source-level security contracts, and mocked Apps Script backend tests for membership approval, privacy restrictions, offline idempotency, bank-matched contributions, and paired transfer/reversal balances. These mocked checks do not replace testing against a real Google Apps Script deployment and Google Sheets database.
+GitHub Actions runs JavaScript syntax checks, source-level security contracts, and mocked Apps Script backend tests for membership approval, privacy restrictions, offline idempotency, bank-matched contributions, paired transfer/reversal balances, password recovery, notifications, announcements, loan reminders and period reports. These mocked checks do not replace testing against a real Google Apps Script deployment and Google Sheets database.
