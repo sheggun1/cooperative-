@@ -58,6 +58,34 @@ function doPost(e){
 function out(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
 function setupDatabase(){let p=PropertiesService.getScriptProperties(),id=p.getProperty('COOP_DB_ID'),ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.create('Staff Cooperative Database');p.setProperty('COOP_DB_ID',ss.getId());Object.keys(T).forEach(n=>{let s=ss.getSheetByName(n)||ss.insertSheet(n);if(!s.getLastRow())s.appendRow(T[n]);else{const h=s.getRange(1,1,1,s.getLastColumn()).getValues()[0].map(String),missing=T[n].filter(k=>!h.includes(k));if(missing.length)s.getRange(1,s.getLastColumn()+1,1,missing.length).setValues([missing]);}s.setFrozenRows(1);});const roleSh=ss.getSheetByName('Roles');const existing=rows_('Roles');ROLE_NAMES.forEach(n=>{if(!existing.some(r=>r.roleName===n))add_('Roles',{roleId:uid_(),roleName:n,description:n.replace(/_/g,' '),active:true});});LEDGER_NAMES.forEach(n=>{if(!rows_('Ledgers').some(r=>r.ledgerName===n))add_('Ledgers',{ledgerId:uid_(),ledgerName:n,openingBalance:0,active:true});});Logger.log('Database ready: '+ss.getUrl());return ss.getUrl();}
 function createInitialAdmin(){const props=PropertiesService.getScriptProperties(),email=String(props.getProperty('INITIAL_ADMIN_EMAIL')||'').trim().toLowerCase(),pw=String(props.getProperty('INITIAL_ADMIN_PASSWORD')||'');if(!email||pw.length<12)throw Error('Set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD (12+ characters) in Apps Script Project Settings → Script Properties first.');if(rows_('Users').some(u=>u.email===email))throw Error('Email already exists.');const mid=uid_(),id=uid_(),salt=uid_();add_('Members',{memberId:mid,fullName:'Cooperative Administrator',email,status:'ACTIVE',joinedAt:new Date().toISOString(),approvalStatus:'APPROVED',approvedAt:new Date().toISOString(),approvedBy:'SYSTEM'});add_('Users',{userId:id,memberId:mid,email,passwordHash:hash_(pw,salt),passwordSalt:salt,status:'ACTIVE'});const role=rows_('Roles').find(r=>r.roleName==='SUPER_ADMIN');add_('UserRoles',{userId:id,roleId:role.roleId,assignedBy:'SYSTEM',assignedAt:new Date().toISOString(),active:true});audit_('SYSTEM','INITIAL_ADMIN_CREATED','User',id,{}, {email});props.deleteProperty('INITIAL_ADMIN_EMAIL');props.deleteProperty('INITIAL_ADMIN_PASSWORD');Logger.log('Administrator created: '+email+'. Temporary setup properties were cleared.');}
+/**
+ * One-time recovery for the existing Super Administrator.
+ * Set ADMIN_PASSWORD_RESET_EMAIL and ADMIN_PASSWORD_RESET in Script Properties,
+ * then run this function manually from the Apps Script editor as the project owner.
+ * The password is never logged or returned; both temporary properties are cleared on success.
+ */
+function resetSuperAdminPassword(){
+  const lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    const props=PropertiesService.getScriptProperties();
+    const email=String(props.getProperty('ADMIN_PASSWORD_RESET_EMAIL')||'').trim().toLowerCase();
+    const password=String(props.getProperty('ADMIN_PASSWORD_RESET')||'');
+    if(!email||!/^\\S+@\\S+\\.\\S+$/.test(email))throw Error('Set a valid ADMIN_PASSWORD_RESET_EMAIL in Script Properties.');
+    if(password.length<12)throw Error('Set ADMIN_PASSWORD_RESET to a password of at least 12 characters.');
+    const matches=rows_('Users').filter(u=>String(u.email||'').trim().toLowerCase()===email&&u.status==='ACTIVE');
+    if(matches.length!==1)throw Error('Exactly one active account for that email must exist before resetting.');
+    const user=matches[0];
+    const isSuperAdmin=rows_('UserRoles').some(ur=>ur.userId===user.userId&&active_(ur.active)&&rows_('Roles').some(role=>role.roleId===ur.roleId&&role.roleName==='SUPER_ADMIN'&&active_(role.active)));
+    if(!isSuperAdmin)throw Error('The selected account does not have an active SUPER_ADMIN role. No password was changed.');
+    const salt=uid_(),now=new Date().toISOString();
+    update_('Users','userId',user.userId,{passwordHash:hash_(password,salt),passwordSalt:salt});
+    audit_('SCRIPT_OWNER','SUPER_ADMIN_PASSWORD_RESET','User',user.userId,{email},{email,resetAt:now});
+    props.deleteProperty('ADMIN_PASSWORD_RESET_EMAIL');
+    props.deleteProperty('ADMIN_PASSWORD_RESET');
+    Logger.log('Super Administrator password reset successfully for '+email+'. Temporary reset properties were cleared.');
+    return 'Super Administrator password reset successfully. Temporary reset properties were cleared.';
+  } finally {lock.releaseLock();}
+}
 function login_(d){
   const email=String(d.email||'').trim().toLowerCase(),pw=String(d.password||''),cache=CacheService.getScriptCache(),key='login-fail:'+hash_(email,'login');
   const attempts=Number(cache.get(key)||0);if(attempts>=8)throw Error('Too many unsuccessful sign-in attempts. Please wait 15 minutes and try again.');
