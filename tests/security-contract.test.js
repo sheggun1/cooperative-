@@ -164,6 +164,9 @@ test('financial reports support server-side date filtering and return transactio
   assert.match(backend, /function financialReport_\(token,d\)/);
   assert.match(backend, /day\(t\)>=from/);
   assert.match(backend, /day\(t\)<=to/);
-  assert.match(backend, /transactions=all\.filter\(inPeriod\)/);
+  assert.match(backend, /transactions=periodTransactions\.slice/);
+  assert.match(backend, /memberContributions/);
+  assert.match(backend, /loanAccounts/);
+  assert.match(backend, /requestBreakdown/);
   assert.match(app, /kind==='export-financial-report'/);
 });
