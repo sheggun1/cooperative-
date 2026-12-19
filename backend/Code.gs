@@ -93,8 +93,22 @@ function verifyLoanRepayment_(token,d){return locked_(function(){
   return {message:'Bank-matched loan repayment posted. Remaining balance: ₦'+remaining.toLocaleString('en-NG')};
 });}
 
-function submit_(token,d){const u=auth_(token),m=rows_('Members').find(x=>x.memberId===u.memberId);if(!['contribution','loan','welfare','repayment'].includes(d.action))throw Error('Invalid request type.');const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a valid positive amount.');if(d.action==='loan'&&(!Number.isInteger(Number(d.repaymentMonths))||Number(d.repaymentMonths)<1))throw Error('Enter a valid repayment period in whole months.');if(d.action==='repayment'){const loan=rows_('Loans').find(x=>x.loanId===String(d.loanId||'')&&x.memberId===u.memberId&&x.status==='ACTIVE');if(!loan||amount>Number(loan.outstanding||0))throw Error('Select one of your active loans and enter an amount not exceeding its outstanding balance.');}const key=String(d.id||d.idempotencyKey||uid_()),lock=LockService.getScriptLock();lock.waitLock(20000);try{const old=rows_('SyncInbox').find(x=>x.idempotencyKey===key);if(old){if(old.memberId!==m.memberId||old.payloadHash!==hash_(JSON.stringify(d),'sync'))throw Error('This offline request identifier was already used for a different request.');return JSON.parse(old.result);}const r={requestId:uid_(),memberId:m.memberId,requestType:d.action==='repayment'?'LOAN_REPAYMENT':d.action.toUpperCase(),amount,category:String(d.category||''),loanId:String(d.loanId||''),purpose:String(d.note||d.purpose||''),status:'PENDING',bankReference:String(d.bankReference||''),repaymentMonths:Number(d.repaymentMonths||0),createdAt:new Date().toISOString(),idempotencyKey:key};add_('Requests',r);const result={requestId:r.requestId,status:'PENDING',message:'Received for review. Official balances are unchanged.'};add_('SyncInbox',{idempotencyKey:key,memberId:m.memberId,payloadHash:hash_(JSON.stringify(d),'sync'),result:JSON.stringify(result),receivedAt:new Date().toISOString()});audit_(u.userId,'REQUEST_SUBMITTED','Request',r.requestId,{},r);return result;}finally{lock.releaseLock();}}
-
+function submit_(token,d){
+  const u=auth_(token),m=rows_('Members').find(x=>x.memberId===u.memberId);if(!m)throw Error('Member record not found.');
+  const key=String(d.id||d.idempotencyKey||uid_()),lock=LockService.getScriptLock();lock.waitLock(20000);
+  try{
+    const payloadHash=hash_(JSON.stringify(d),'sync'),old=rows_('SyncInbox').find(x=>x.idempotencyKey===key);
+    if(old){if(old.memberId!==m.memberId||old.payloadHash!==payloadHash)throw Error('This offline request identifier was already used for a different request.');return JSON.parse(old.result);}
+    if(!['contribution','loan','welfare','repayment'].includes(d.action))throw Error('Invalid request type.');
+    const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a valid positive amount.');
+    if(d.action==='loan'&&(!Number.isInteger(Number(d.repaymentMonths))||Number(d.repaymentMonths)<1))throw Error('Enter a valid repayment period in whole months.');
+    if(d.action==='repayment'){const loan=rows_('Loans').find(x=>x.loanId===String(d.loanId||'')&&x.memberId===u.memberId&&x.status==='ACTIVE');if(!loan||amount>Number(loan.outstanding||0))throw Error('Select one of your active loans and enter an amount not exceeding its outstanding balance.');}
+    const r={requestId:uid_(),memberId:m.memberId,requestType:d.action==='repayment'?'LOAN_REPAYMENT':d.action.toUpperCase(),amount,category:String(d.category||''),loanId:String(d.loanId||''),purpose:String(d.note||d.purpose||''),status:'PENDING',bankReference:String(d.bankReference||''),repaymentMonths:Number(d.repaymentMonths||0),createdAt:new Date().toISOString(),idempotencyKey:key};
+    add_('Requests',r);const result={requestId:r.requestId,status:'PENDING',message:'Received for review. Official balances are unchanged.'};
+    add_('SyncInbox',{idempotencyKey:key,memberId:m.memberId,payloadHash,result:JSON.stringify(result),receivedAt:new Date().toISOString()});
+    audit_(u.userId,'REQUEST_SUBMITTED','Request',r.requestId,{},r);return result;
+  } finally {lock.releaseLock();}
+}
 
 function register_(d){
   const name=String(d.fullName||'').trim(),email=String(d.email||'').trim().toLowerCase(),phone=String(d.phone||'').trim(),password=String(d.password||'');
