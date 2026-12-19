@@ -36,7 +36,7 @@ The current development branch includes pending membership applications, verifie
 
 Treasurer or Super Administrator can submit a general expense. Chairman or Super Administrator independently approves it, and a separate Treasurer/Super Administrator records payment only after matching an outgoing bank alert. Ledger transfers require a separate approver, sufficient source balance and paired entries. Transaction corrections use a reversal request and independent approval; original entries remain in the ledger history. Loan disbursement reversals are blocked if repayments or balance changes exist, and loan repayment reversals restore the outstanding principal.
 
-## Reporting and backups
+## Reporting, backups and recovery\n\nThe Super Administrator can create manual Drive snapshots or schedule daily/weekly copies. A recovery restore is deliberately owner-operated rather than exposed as a dashboard button: the Apps Script project owner sets `RESTORE_BACKUP_FILE_ID` to the exact backup spreadsheet ID in Script Properties and runs `restoreDatabaseFromBackup()` from the Apps Script editor. The function validates required sheets and columns, snapshots the current database first, records the restore in the audit log, switches the active database ID, and clears the one-time restore property. Test restores against a copy before any real recovery.\n\n
 
 Financial summaries are restricted to authorised officials. Audit history is visible only to Super Administrators and Auditors. A Super Administrator can create a Drive copy manually or configure daily/weekly scheduled database copies. Backups are copies of the Sheets database; uploaded Drive evidence is not yet implemented.
 
