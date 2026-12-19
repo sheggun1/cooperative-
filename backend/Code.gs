@@ -209,7 +209,7 @@ function adminAssignRoleUnlocked_(token,d){
   const actor=auth_(token);requireRole_(actor,['SUPER_ADMIN']);
   const member=rows_('Members').find(m=>m.memberId===String(d.memberId||''));
   const role=rows_('Roles').find(r=>r.roleName===String(d.roleName||'').toUpperCase()&&active_(r.active));
-  if(!member||!role)throw Error('Member or role was not found.');
+  if(!member||!role)throw Error('Member or role was not found.');if(member.status!=='ACTIVE')throw Error('Approve the membership before assigning official roles.');
   const user=rows_('Users').find(x=>x.memberId===member.memberId);if(!user)throw Error('Member login account not found.');
   const current=rows_('UserRoles').find(x=>x.userId===user.userId&&x.roleId===role.roleId&&active_(x.active));
   if(current)return {message:'This role is already assigned.'};
