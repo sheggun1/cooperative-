@@ -1,6 +1,6 @@
 /* Cooperative API v0.1.0. Run setupDatabase(), then createInitialAdmin(). */
 const V='0.1.0', SESSION_SECONDS=21600;
-const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId']};
+const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt']};
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
@@ -19,6 +19,9 @@ function doPost(e){
       case 'myTransactions': data=myTransactions_(body.token); break;
       case 'myRequests': data=myRequests_(body.token); break;
       case 'myLoans': data=myLoans_(body.token); break;
+      case 'listContributionTypes': data=listContributionTypes_(body.token); break;
+      case 'adminAddContributionType': data=adminAddContributionType_(body.token,d); break;
+      case 'adminSetContributionType': data=adminSetContributionType_(body.token,d); break;
       case 'verifyLoanRepayment': data=verifyLoanRepayment_(body.token,d); break;
       case 'adminListMembers': data=adminListMembers_(body.token); break;
       case 'adminCreateMember': data=adminCreateMember_(body.token,d); break;
@@ -74,6 +77,24 @@ function myTransactions_(token){
   return own.map(t=>({date:t.createdAt,ledger:t.ledger,direction:t.direction,amount:Number(t.amount),category:t.category,reference:t.reference}));
 }
 
+
+function listContributionTypes_(token){auth_(token);return rows_('ContributionTypes').filter(x=>active_(x.active)).map(x=>({typeId:x.typeId,name:x.name}));}
+function adminAddContributionType_(token,d){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  const name=String(d.name||'').trim();if(name.length<2||name.length>60)throw Error('Category name must contain 2 to 60 characters.');
+  if(rows_('ContributionTypes').some(x=>String(x.name).toLowerCase()===name.toLowerCase()))throw Error('That contribution category already exists.');
+  const id=uid_();add_('ContributionTypes',{typeId:id,name,active:true,createdBy:u.userId,createdAt:new Date().toISOString()});
+  audit_(u.userId,'CONTRIBUTION_TYPE_CREATED','ContributionType',id,{}, {name});return {message:'Contribution category added.'};
+}
+function adminSetContributionType_(token,d){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  const item=rows_('ContributionTypes').find(x=>x.typeId===String(d.typeId||''));if(!item)throw Error('Contribution category not found.');
+  const enabled=String(d.active)==='true'||d.active===true;
+  update_('ContributionTypes','typeId',item.typeId,{active:enabled});
+  audit_(u.userId,'CONTRIBUTION_TYPE_UPDATED','ContributionType',item.typeId,{active:active_(item.active)},{active:enabled});
+  return {message:enabled?'Contribution category activated.':'Contribution category deactivated.'};
+}
+
 function myLoans_(token){const u=auth_(token);return rows_('Loans').filter(l=>l.memberId===u.memberId).map(l=>({loanId:l.loanId,principal:Number(l.principal||0),outstanding:Number(l.outstanding||0),termMonths:Number(l.termMonths||0),status:l.status}));}
 function verifyLoanRepayment_(token,d){return locked_(function(){
   const actor=auth_(token),r=rows_('Requests').find(x=>x.requestId===String(d.requestId||'')&&x.requestType==='LOAN_REPAYMENT'&&x.status==='PENDING');
@@ -103,7 +124,7 @@ function submit_(token,d){
     if(old){if(old.memberId!==m.memberId||old.payloadHash!==payloadHash)throw Error('This offline request identifier was already used for a different request.');return JSON.parse(old.result);}
     if(!['contribution','loan','welfare','repayment'].includes(d.action))throw Error('Invalid request type.');
     const amount=Number(d.amount);if(!Number.isFinite(amount)||amount<=0)throw Error('Enter a valid positive amount.');
-    if(d.action==='loan'&&(!Number.isInteger(Number(d.repaymentMonths))||Number(d.repaymentMonths)<1))throw Error('Enter a valid repayment period in whole months.');
+    if(d.action==='contribution'){const types=rows_('ContributionTypes').filter(x=>active_(x.active));if(types.length&&!types.some(x=>x.name===String(d.category||'')))throw Error('Choose an active contribution category configured by the administrator.');}if(d.action==='loan'&&(!Number.isInteger(Number(d.repaymentMonths))||Number(d.repaymentMonths)<1))throw Error('Enter a valid repayment period in whole months.');
     if(d.action==='repayment'){const loan=rows_('Loans').find(x=>x.loanId===String(d.loanId||'')&&x.memberId===u.memberId&&x.status==='ACTIVE');if(!loan||amount>Number(loan.outstanding||0))throw Error('Select one of your active loans and enter an amount not exceeding its outstanding balance.');}
     const r={requestId:uid_(),memberId:m.memberId,requestType:d.action==='repayment'?'LOAN_REPAYMENT':d.action.toUpperCase(),amount,category:String(d.category||''),loanId:String(d.loanId||''),purpose:String(d.note||d.purpose||''),status:'PENDING',bankReference:String(d.bankReference||''),repaymentMonths:Number(d.repaymentMonths||0),createdAt:new Date().toISOString(),idempotencyKey:key};
     add_('Requests',r);const result={requestId:r.requestId,status:'PENDING',message:'Received for review. Official balances are unchanged.'};
