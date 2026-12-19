@@ -108,3 +108,9 @@ test('backup scheduling is restricted to Super Administrators', () => {
   assert.match(backend, /everyDays\(1\)/);
   assert.match(backend, /everyWeeks\(1\)/);
 });
+
+test('contribution categories are administrator-managed and member requests use active types', () => {
+  assert.match(backend, /function adminAddContributionType_\(token,d\)/);
+  assert.match(backend, /function adminSetContributionType_\(token,d\)/);
+  assert.match(backend, /Choose an active contribution category configured by the administrator/);
+});
