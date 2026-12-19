@@ -40,6 +40,7 @@ function gasApp() {
     Utilities:{
       DigestAlgorithm:{SHA_256:'SHA-256'},
       getUuid(){return 'uuid-'+(++nextId)+'-'+crypto.randomBytes(4).toString('hex');},
+      formatDate(date,tz,pattern){return date.toISOString().slice(0,10)},
       computeDigest(algo,value){return Array.from(crypto.createHash('sha256').update(String(value)).digest(),b=>b>127?b-256:b);}
     },
     ContentService:{MimeType:{JSON:'application/json'},createTextOutput(content){return {content,setMimeType(){return this;},getContent(){return this.content;}};}},
