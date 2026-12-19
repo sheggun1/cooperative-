@@ -266,3 +266,24 @@ test('Apps Script mock: scheduled loan reminders notify the borrower only once',
   const notices=app.post('myNotifications',{},member.token).data.filter(n=>n.title==='Loan repayment reminder');
   assert.equal(notices.length,1);
 });
+
+
+test('Apps Script mock: period report calculates carried-forward opening and closing balances', () => {
+  const app=gasApp();
+  app.setProperty('INITIAL_ADMIN_EMAIL','admin@example.test');
+  app.setProperty('INITIAL_ADMIN_PASSWORD','AdminPassword123!');
+  app.context.createInitialAdmin();
+  const admin=app.post('login',{email:'admin@example.test',password:'AdminPassword123!'}).data;
+  app.context.add_('Transactions',{transactionId:'prior-in',ledger:'General Expenses',direction:'IN',amount:50,status:'POSTED',createdAt:'2026-12-01T10:00:00.000Z'});
+  app.context.add_('Transactions',{transactionId:'period-in',ledger:'General Expenses',direction:'IN',amount:25,status:'POSTED',createdAt:'2026-12-02T10:00:00.000Z'});
+  app.context.add_('Transactions',{transactionId:'period-out',ledger:'General Expenses',direction:'OUT',amount:10,status:'POSTED',createdAt:'2026-12-03T10:00:00.000Z'});
+  const report=app.post('financialReport',{from:'2026-12-02',to:'2026-12-03'},admin.token);
+  assert.equal(report.ok,true,JSON.stringify(report));
+  const ledger=report.data.summaries.find(x=>x.ledger==='General Expenses');
+  assert.equal(ledger.openingBalance,50);
+  assert.equal(ledger.credits,25);
+  assert.equal(ledger.debits,10);
+  assert.equal(ledger.balance,65);
+  assert.equal(ledger.transactionCount,2);
+  assert.equal(report.data.transactions.length,2);
+});
