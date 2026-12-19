@@ -18,3 +18,4 @@ jobs:
           node --check assets/js/app.js
           cp backend/Code.gs /tmp/cooperative-backend.js
           node --check /tmp/cooperative-backend.js
+          node --test tests/security-contract.test.js
