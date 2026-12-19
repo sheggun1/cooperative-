@@ -16,3 +16,5 @@ jobs:
         run: |
           node --check assets/js/config.js
           node --check assets/js/app.js
+          cp backend/Code.gs /tmp/cooperative-backend.js
+          node --check /tmp/cooperative-backend.js
