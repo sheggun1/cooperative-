@@ -37,7 +37,7 @@ Run these tests only with sample accounts and test data.
 - [ ] Manual database backup creates a Drive copy.
 - [ ] Daily/weekly backup trigger can be configured by Super Administrator only.
 
-## In-app notifications\n- [ ] New membership applications notify Super Administrators only.\n- [ ] Membership decisions notify the affected applicant.\n- [ ] Loan, welfare, contribution and repayment requests notify the responsible officials.\n- [ ] Verification and disbursement outcomes notify the affected member.\n- [ ] Members cannot read or mark another member's notifications as read.\n\n## Offline queue
+## Announcements\n- [ ] Only Super Administrators can publish or archive announcements.\n- [ ] Active members can view published announcements.\n- [ ] Expired or archived announcements are hidden.\n- [ ] Publishing an announcement notifies active members.\n\n## In-app notifications\n- [ ] New membership applications notify Super Administrators only.\n- [ ] Membership decisions notify the affected applicant.\n- [ ] Loan, welfare, contribution and repayment requests notify the responsible officials.\n- [ ] Verification and disbursement outcomes notify the affected member.\n- [ ] Members cannot read or mark another member's notifications as read.\n\n## Offline queue
 - [ ] Submit a test request while online and confirm it appears as pending.
 - [ ] Submit while offline and confirm it remains queued on the device.
 - [ ] Reconnect and confirm the request syncs once.
