@@ -29,7 +29,7 @@ test('workflow data-entry uses the accessible in-app dialog instead of browser p
 test('PWA manifest has a named install icon and offline shell caches it', () => {
   assert.equal(manifest.name, 'Staff Cooperative Portal');
   assert.ok(manifest.icons.some(icon => icon.src === 'assets/icons/cooperative.svg'));
-  assert.ok(worker.includes('coop-shell-v6'));
+  assert.ok(worker.includes('coop-shell-v7'));
   assert.ok(worker.includes('./assets/icons/cooperative.svg'));
   assert.ok(fs.existsSync('assets/icons/cooperative.svg'));
 });
