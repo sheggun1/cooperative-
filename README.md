@@ -17,6 +17,7 @@ Implemented in source (runtime testing still required):
 - Manual self-registration and Google sign-in foundation; both require Super Administrator approval and no staff number.
 - Super Administrator member approval/rejection, member creation and multiple-role assignment/revocation.
 - Four separate ledgers with audited opening-balance setup.
+- Super Administrator-managed contribution categories.
 - Configurable contribution categories.
 - Committee recommendation, independent final approval, bank-matched contribution verification, loan/welfare disbursement and verified loan repayments.
 - General expense request, independent approval and bank-matched posting.
