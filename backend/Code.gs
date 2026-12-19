@@ -1,6 +1,6 @@
 /* Cooperative API v0.1.0. Run setupDatabase(), then createInitialAdmin(). */
 const V='0.1.0', SESSION_SECONDS=21600;
-const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt'],Notifications:['notificationId','userId','audienceRole','title','message','entityType','entityId','createdAt','readAt']};
+const T={Members:['memberId','staffNo','fullName','email','phone','status','joinedAt','approvalStatus','approvedAt','approvedBy','rejectionReason'],Users:['userId','memberId','email','passwordHash','passwordSalt','passwordVersion','status','lastLoginAt','googleSub'],Roles:['roleId','roleName','description','active'],UserRoles:['userId','roleId','assignedBy','assignedAt','active'],Requests:['requestId','memberId','requestType','amount','category','purpose','status','createdAt','idempotencyKey','bankReference','repaymentMonths','loanId','reviewedBy','approvedBy','disbursedBy','reviewNote','approvedAmount','ledgerTransactionId','requestedBy'],Transactions:['transactionId','memberId','ledger','direction','amount','category','reference','status','createdAt','verifiedBy','approvedBy','reversalOf','reversalTransactionId'],Ledgers:['ledgerId','ledgerName','openingBalance','active'],BankAlerts:['alertId','direction','amount','bankReference','narration','transactionDate','recordedBy','evidenceFileId','reconciliationStatus'],Approvals:['approvalId','requestId','stage','decision','actorId','note','createdAt'],Loans:['loanId','memberId','principal','interestRate','termMonths','approvedAmount','outstanding','status','disbursementTransactionId'],Repayments:['repaymentId','loanId','amount','transactionId','paymentDate','reversalTransactionId'],WelfareCases:['caseId','memberId','amountRequested','reason','status','decision'],AuditLog:['eventId','actorId','action','entityType','entityId','beforeJson','afterJson','createdAt'],SyncInbox:['idempotencyKey','memberId','payloadHash','result','receivedAt'],Settings:['key','value','updatedBy','updatedAt'],Transfers:['transferId','fromLedger','toLedger','amount','purpose','status','requestedBy','approvedBy','createdAt','postedAt','outTransactionId','inTransactionId'],ReversalRequests:['reversalRequestId','transactionId','reason','status','requestedBy','approvedBy','createdAt','postedAt','reversalTransactionId'],ContributionTypes:['typeId','name','active','createdBy','createdAt'],Notifications:['notificationId','userId','audienceRole','title','message','entityType','entityId','createdAt','readAt'],Sessions:['sessionId','userId','tokenHash','createdAt','expiresAt','revokedAt'],PasswordResets:['resetId','userId','email','codeHash','salt','expiresAt','attempts','usedAt','createdAt']};
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
@@ -10,6 +10,8 @@ function doPost(e){
     let data;
     switch(body.action){
       case 'login': data=login_(d); break;
+       case 'requestPasswordReset': data=requestPasswordReset_(d); break;
+       case 'completePasswordReset': data=completePasswordReset_(d); break;
       case 'register': data=register_(d); break;
       case 'googleLogin': data=googleLogin_(d); break;
       case 'adminReviewMembership': data=adminReviewMembership_(body.token,d); break;
@@ -59,7 +61,7 @@ function doPost(e){
 }
 function out(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
 function setupDatabase(){let p=PropertiesService.getScriptProperties(),id=p.getProperty('COOP_DB_ID'),ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.create('Staff Cooperative Database');p.setProperty('COOP_DB_ID',ss.getId());Object.keys(T).forEach(n=>{let s=ss.getSheetByName(n)||ss.insertSheet(n);if(!s.getLastRow())s.appendRow(T[n]);else{const h=s.getRange(1,1,1,s.getLastColumn()).getValues()[0].map(String),missing=T[n].filter(k=>!h.includes(k));if(missing.length)s.getRange(1,s.getLastColumn()+1,1,missing.length).setValues([missing]);}s.setFrozenRows(1);});const roleSh=ss.getSheetByName('Roles');const existing=rows_('Roles');ROLE_NAMES.forEach(n=>{if(!existing.some(r=>r.roleName===n))add_('Roles',{roleId:uid_(),roleName:n,description:n.replace(/_/g,' '),active:true});});LEDGER_NAMES.forEach(n=>{if(!rows_('Ledgers').some(r=>r.ledgerName===n))add_('Ledgers',{ledgerId:uid_(),ledgerName:n,openingBalance:0,active:true});});Logger.log('Database ready: '+ss.getUrl());return ss.getUrl();}
-function createInitialAdmin(){const props=PropertiesService.getScriptProperties(),email=String(props.getProperty('INITIAL_ADMIN_EMAIL')||'').trim().toLowerCase(),pw=String(props.getProperty('INITIAL_ADMIN_PASSWORD')||'');if(!email||pw.length<12)throw Error('Set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD (12+ characters) in Apps Script Project Settings → Script Properties first.');if(rows_('Users').some(u=>u.email===email))throw Error('Email already exists.');const mid=uid_(),id=uid_(),salt=uid_();add_('Members',{memberId:mid,fullName:'Cooperative Administrator',email,status:'ACTIVE',joinedAt:new Date().toISOString(),approvalStatus:'APPROVED',approvedAt:new Date().toISOString(),approvedBy:'SYSTEM'});add_('Users',{userId:id,memberId:mid,email,passwordHash:hash_(pw,salt),passwordSalt:salt,status:'ACTIVE'});const role=rows_('Roles').find(r=>r.roleName==='SUPER_ADMIN');add_('UserRoles',{userId:id,roleId:role.roleId,assignedBy:'SYSTEM',assignedAt:new Date().toISOString(),active:true});audit_('SYSTEM','INITIAL_ADMIN_CREATED','User',id,{}, {email});props.deleteProperty('INITIAL_ADMIN_EMAIL');props.deleteProperty('INITIAL_ADMIN_PASSWORD');Logger.log('Administrator created: '+email+'. Temporary setup properties were cleared.');}
+function createInitialAdmin(){const props=PropertiesService.getScriptProperties(),email=String(props.getProperty('INITIAL_ADMIN_EMAIL')||'').trim().toLowerCase(),pw=String(props.getProperty('INITIAL_ADMIN_PASSWORD')||'');if(!email||pw.length<12)throw Error('Set INITIAL_ADMIN_EMAIL and INITIAL_ADMIN_PASSWORD (12+ characters) in Apps Script Project Settings → Script Properties first.');if(rows_('Users').some(u=>u.email===email))throw Error('Email already exists.');const mid=uid_(),id=uid_(),salt=uid_();add_('Members',{memberId:mid,fullName:'Cooperative Administrator',email,status:'ACTIVE',joinedAt:new Date().toISOString(),approvalStatus:'APPROVED',approvedAt:new Date().toISOString(),approvedBy:'SYSTEM'});add_('Users',{userId:id,memberId:mid,email,passwordHash:hashPassword_(pw,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000',status:'ACTIVE'});const role=rows_('Roles').find(r=>r.roleName==='SUPER_ADMIN');add_('UserRoles',{userId:id,roleId:role.roleId,assignedBy:'SYSTEM',assignedAt:new Date().toISOString(),active:true});audit_('SYSTEM','INITIAL_ADMIN_CREATED','User',id,{}, {email});props.deleteProperty('INITIAL_ADMIN_EMAIL');props.deleteProperty('INITIAL_ADMIN_PASSWORD');Logger.log('Administrator created: '+email+'. Temporary setup properties were cleared.');}
 /**
  * One-time recovery for the existing Super Administrator.
  * Set ADMIN_PASSWORD_RESET_EMAIL and ADMIN_PASSWORD_RESET in Script Properties,
@@ -80,7 +82,8 @@ function resetSuperAdminPassword(){
     const isSuperAdmin=rows_('UserRoles').some(ur=>ur.userId===user.userId&&active_(ur.active)&&rows_('Roles').some(role=>role.roleId===ur.roleId&&role.roleName==='SUPER_ADMIN'&&active_(role.active)));
     if(!isSuperAdmin)throw Error('The selected account does not have an active SUPER_ADMIN role. No password was changed.');
     const salt=uid_(),now=new Date().toISOString();
-    update_('Users','userId',user.userId,{passwordHash:hash_(password,salt),passwordSalt:salt});
+    update_('Users','userId',user.userId,{passwordHash:hashPassword_(password,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000'});
+     rows_('Sessions').filter(s=>s.userId===user.userId&&!s.revokedAt).forEach(s=>update_('Sessions','sessionId',s.sessionId,{revokedAt:now}));
     audit_('SCRIPT_OWNER','SUPER_ADMIN_PASSWORD_RESET','User',user.userId,{email},{email,resetAt:now});
     props.deleteProperty('ADMIN_PASSWORD_RESET_EMAIL');
     props.deleteProperty('ADMIN_PASSWORD_RESET');
@@ -92,15 +95,16 @@ function login_(d){
   const email=String(d.email||'').trim().toLowerCase(),pw=String(d.password||''),cache=CacheService.getScriptCache(),key='login-fail:'+hash_(email,'login');
   const attempts=Number(cache.get(key)||0);if(attempts>=8)throw Error('Too many unsuccessful sign-in attempts. Please wait 15 minutes and try again.');
   const u=rows_('Users').find(x=>x.email===email);
-  if(!u||!u.passwordSalt||hash_(pw,u.passwordSalt)!==u.passwordHash){cache.put(key,String(attempts+1),900);throw Error('Invalid email or password.');}
+  if(!u||!u.passwordSalt||!verifyPassword_(pw,u)){cache.put(key,String(attempts+1),900);throw Error('Invalid email or password.');}
+   if(u.passwordVersion!=='ITERATED-SHA256-10000'){const upgradedSalt=uid_();update_('Users','userId',u.userId,{passwordHash:hashPassword_(pw,upgradedSalt),passwordSalt:upgradedSalt,passwordVersion:'ITERATED-SHA256-10000'});}
   if(u.status!=='ACTIVE')throw Error(u.status==='PENDING'?'Your membership is awaiting administrator approval.':'This account is not active.');
   const member=rows_('Members').find(m=>m.memberId===u.memberId);if(!member||member.status!=='ACTIVE'||(member.approvalStatus&&member.approvalStatus!=='APPROVED'))throw Error('Your membership is not active.');
-  cache.remove(key);const token=uid_()+uid_();CacheService.getScriptCache().put('s:'+token,u.userId,SESSION_SECONDS);
+  cache.remove(key);const token=createSession_(u.userId);
   update_('Users','userId',u.userId,{lastLoginAt:new Date().toISOString()});audit_(u.userId,'LOGIN','User',u.userId,{},{});
   return{token,profile:profile_(u),summary:summary_(u)};
 }
-function logout_(token){if(token)CacheService.getScriptCache().remove('s:'+token);return{loggedOut:true};}
-function auth_(token){const id=token&&CacheService.getScriptCache().get('s:'+token);if(!id)throw Error('Session expired. Please sign in again.');const u=rows_('Users').find(x=>x.userId===id&&x.status==='ACTIVE');if(!u)throw Error('Account unavailable.');return u;}
+function logout_(token){if(token){const h=hash_(token,secret_('SESSION_PEPPER'));const s=rows_('Sessions').find(x=>x.tokenHash===h&&!x.revokedAt);if(s)update_('Sessions','sessionId',s.sessionId,{revokedAt:new Date().toISOString()});}return{loggedOut:true};}
+function auth_(token){if(!token)throw Error('Session expired. Please sign in again.');const h=hash_(token,secret_('SESSION_PEPPER')),now=Date.now(),s=rows_('Sessions').find(x=>x.tokenHash===h&&!x.revokedAt&&new Date(x.expiresAt).getTime()>now);if(!s)throw Error('Session expired. Please sign in again.');const u=rows_('Users').find(x=>x.userId===s.userId&&x.status==='ACTIVE');if(!u)throw Error('Account unavailable.');return u;}
 function profile_(u){const m=rows_('Members').find(x=>x.memberId===u.memberId)||{},roles=rows_('UserRoles').filter(x=>x.userId===u.userId&&active_(x.active)).map(x=>rows_('Roles').find(r=>r.roleId===x.roleId)).filter(Boolean).map(r=>r.roleName);return{name:m.fullName||u.email,email:u.email,roles:roles.length?roles:['MEMBER']};}
 function summary_(u){const m=rows_('Members').find(x=>x.memberId===u.memberId)||{},tx=rows_('Transactions').filter(x=>x.memberId===m.memberId&&x.status==='POSTED'),s=tx.filter(x=>x.ledger===LEDGER_NAMES[0]).reduce((a,x)=>a+(x.direction==='IN'?1:-1)*Number(x.amount),0),l=rows_('Loans').filter(x=>x.memberId===m.memberId&&x.status==='ACTIVE').reduce((a,x)=>a+Number(x.outstanding||0),0),p=rows_('Requests').filter(x=>x.memberId===m.memberId&&['PENDING','RECOMMENDED','APPROVED'].includes(x.status)).length,w=tx.filter(x=>x.ledger===LEDGER_NAMES[2]).reduce((a,x)=>a+(x.direction==='OUT'?1:-1)*Number(x.amount||0),0),result={mySavings:s.toLocaleString('en-NG',{style:'currency',currency:'NGN'}),loanBalance:l.toLocaleString('en-NG',{style:'currency',currency:'NGN'}),welfare:w.toLocaleString('en-NG',{style:'currency',currency:'NGN'}),pending:p,recent:[]};if(profile_(u).roles.some(r=>r!=='MEMBER'))result.cooperativeSummary='Total cooperative contributions recorded: '+totalContributions_().toLocaleString('en-NG',{style:'currency',currency:'NGN'});return result;}
 function totalContributions_(){const all=rows_('Transactions'),byId={};all.forEach(t=>byId[t.transactionId]=t);return all.filter(t=>t.ledger===LEDGER_NAMES[0]&&t.status==='POSTED'&&t.category!=='Ledger transfer'&&!(t.reversalOf&&byId[t.reversalOf]&&byId[t.reversalOf].category==='Ledger transfer')).reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);}
@@ -180,7 +184,7 @@ function register_(d){
     if(rows_('Users').some(x=>String(x.email).toLowerCase()===email))throw Error('An account with this email already exists.');
     const memberId=uid_(),userId=uid_(),salt=uid_(),now=new Date().toISOString();
     add_('Members',{memberId,fullName:name,email,phone,status:'PENDING',joinedAt:now,approvalStatus:'PENDING'});
-    add_('Users',{userId,memberId,email,passwordHash:hash_(password,salt),passwordSalt:salt,status:'PENDING'});
+    add_('Users',{userId,memberId,email,passwordHash:hashPassword_(password,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000',status:'PENDING'});
     const role=rows_('Roles').find(r=>r.roleName==='MEMBER');if(role)add_('UserRoles',{userId,roleId:role.roleId,assignedBy:'SELF_REGISTRATION',assignedAt:now,active:true});
     audit_(userId,'MEMBERSHIP_APPLICATION_SUBMITTED','Member',memberId,{}, {name,email});
      notifyRoles_(['SUPER_ADMIN'],'New membership application','A new member application from '+name+' is awaiting review.','Member',memberId);
@@ -211,7 +215,7 @@ function googleLogin_(d){
     }
     const member=rows_('Members').find(m=>m.memberId===u.memberId);
     if(member&&member.approvalStatus==='REJECTED'||u.status==='REJECTED')return {status:'REJECTED',message:'Your membership application was not approved. Please contact the cooperative administrator.'};if(!member||member.status!=='ACTIVE'||u.status!=='ACTIVE'||(member.approvalStatus&&member.approvalStatus!=='APPROVED'))return {status:'PENDING',message:'Your membership is awaiting administrator approval.'};
-    const sessionToken=uid_()+uid_();CacheService.getScriptCache().put('s:'+sessionToken,u.userId,SESSION_SECONDS);
+    const sessionToken=createSession_(u.userId);
     update_('Users','userId',u.userId,{lastLoginAt:new Date().toISOString()});audit_(u.userId,'GOOGLE_LOGIN','User',u.userId,{},{});
     return {status:'ACTIVE',token:sessionToken,profile:profile_(u),summary:summary_(u)};
   } finally {lock.releaseLock();}
@@ -260,7 +264,7 @@ function adminCreateMember_(token,d){
     if(rows_('Users').some(x=>String(x.email).toLowerCase()===email))throw Error('An account with this email already exists.');
     const memberId=uid_(),userId=uid_(),salt=uid_();
     add_('Members',{memberId,staffNo:'',fullName:name,email,phone:String(d.phone||''),status:'ACTIVE',joinedAt:new Date().toISOString(),approvalStatus:'APPROVED',approvedAt:new Date().toISOString(),approvedBy:actor.userId});
-    add_('Users',{userId,memberId,email,passwordHash:hash_(password,salt),passwordSalt:salt,status:'ACTIVE'});
+    add_('Users',{userId,memberId,email,passwordHash:hashPassword_(password,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000',status:'ACTIVE'});
     const role=rows_('Roles').find(r=>r.roleName==='MEMBER');
     if(role)add_('UserRoles',{userId,roleId:role.roleId,assignedBy:actor.userId,assignedAt:new Date().toISOString(),active:true});
     audit_(actor.userId,'MEMBER_CREATED','Member',memberId,{}, {name,email});
@@ -556,6 +560,49 @@ function auditLog_(token){
   return rows_('AuditLog').slice(-150).reverse().map(x=>({date:x.createdAt,actor:x.actorId,action:x.action,entityType:x.entityType,entityId:x.entityId,note:x.afterJson}));
 }
 
+
+
+function secret_(key){const p=PropertiesService.getScriptProperties();let v=p.getProperty(key);if(!v){v=uid_()+uid_()+uid_();p.setProperty(key,v);}return v;}
+function hashPassword_(password,salt){
+  let value=hash_(String(password)+'|'+secret_('PASSWORD_PEPPER'),salt);
+  for(let i=0;i<10000;i++)value=hash_(value,salt+'|'+i);
+  return value;
+}
+function verifyPassword_(password,user){
+  if(user.passwordVersion==='ITERATED-SHA256-10000')return hashPassword_(password,user.passwordSalt)===user.passwordHash;
+  return hash_(password,user.passwordSalt)===user.passwordHash;
+}
+function createSession_(userId){
+  const token=uid_()+uid_()+uid_(),now=new Date();
+  add_('Sessions',{sessionId:uid_(),userId,tokenHash:hash_(token,secret_('SESSION_PEPPER')),createdAt:now.toISOString(),expiresAt:new Date(now.getTime()+SESSION_SECONDS*1000).toISOString(),revokedAt:''});
+  return token;
+}
+function requestPasswordReset_(d){
+  const email=String(d.email||'').trim().toLowerCase();
+  if(!/^\\S+@\\S+\\.\\S+$/.test(email))throw Error('Enter a valid email address.');
+  const u=rows_('Users').find(x=>x.email===email&&x.status==='ACTIVE');
+  if(u){
+    const code=uid_().replace(/[^A-Za-z0-9]/g,'').slice(0,8).toUpperCase(),salt=uid_(),now=new Date();
+    add_('PasswordResets',{resetId:uid_(),userId:u.userId,email,codeHash:hash_(code,salt),salt,expiresAt:new Date(now.getTime()+15*60*1000).toISOString(),attempts:0,usedAt:'',createdAt:now.toISOString()});
+    MailApp.sendEmail({to:email,subject:'Cooperative account password reset',body:'Your password reset code is '+code+'. It expires in 15 minutes. If you did not request this, ignore this email.'});
+    audit_(u.userId,'PASSWORD_RESET_REQUESTED','User',u.userId,{},{requestedAt:now.toISOString()});
+  }
+  return {message:'If an active account matches that email, a password reset code has been sent.'};
+}
+function completePasswordReset_(d){return locked_(function(){
+  const email=String(d.email||'').trim().toLowerCase(),code=String(d.code||'').trim().toUpperCase(),password=String(d.newPassword||'');
+  if(!/^\\S+@\\S+\\.\\S+$/.test(email)||code.length<6||password.length<12)throw Error('Enter your email, reset code and a new password of at least 12 characters.');
+  const u=rows_('Users').find(x=>x.email===email&&x.status==='ACTIVE');if(!u)throw Error('The reset request is invalid or expired.');
+  const reset=rows_('PasswordResets').filter(x=>x.userId===u.userId&&!x.usedAt).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)))[0];
+  if(!reset||new Date(reset.expiresAt).getTime()<=Date.now()||Number(reset.attempts||0)>=5)throw Error('The reset request is invalid or expired.');
+  if(hash_(code,reset.salt)!==reset.codeHash){update_('PasswordResets','resetId',reset.resetId,{attempts:Number(reset.attempts||0)+1});throw Error('The reset code is incorrect or expired.');}
+  const salt=uid_(),now=new Date().toISOString();
+  update_('Users','userId',u.userId,{passwordHash:hashPassword_(password,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000'});
+  update_('PasswordResets','resetId',reset.resetId,{usedAt:now});
+  rows_('Sessions').filter(s=>s.userId===u.userId&&!s.revokedAt).forEach(s=>update_('Sessions','sessionId',s.sessionId,{revokedAt:now}));
+  audit_(u.userId,'PASSWORD_RESET_COMPLETED','User',u.userId,{},{resetAt:now});
+  return {message:'Password changed successfully. Please sign in with your new password.'};
+});}
 
 function notifyUser_(memberId,title,message,entityType,entityId){
   if(!memberId)return;
