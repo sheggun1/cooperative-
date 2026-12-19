@@ -225,7 +225,7 @@ function disburseRequestUnlocked_(token,d){
   const amount=Number(r.approvedAmount||0);if(!alert||alert.direction!=='OUT'||Number(alert.amount)!==amount)throw Error('No unreconciled outgoing bank alert matches the approved amount and reference.');
   if(alert.recordedBy===actor.userId)throw Error('The person who recorded the bank alert cannot verify the same disbursement.');
   const ledger=r.requestType==='LOAN'?LEDGER_NAMES[1]:r.requestType==='WELFARE'?LEDGER_NAMES[2]:'';
-  if(!ledger)throw Error('Only approved loan and welfare requests can be disbursed here.');
+  if(!ledger)throw Error('Only approved loan and welfare requests can be disbursed here.');if(ledgerBalance_(ledger)<amount)throw Error('The selected fund does not have enough available balance for this disbursement.');
   const txid=uid_(),now=new Date().toISOString();
   add_('Transactions',{transactionId:txid,memberId:r.memberId,ledger,direction:'OUT',amount,category:r.requestType,reference:ref,status:'POSTED',createdAt:now,verifiedBy:actor.userId,approvedBy:r.approvedBy});
   update_('BankAlerts','alertId',alert.alertId,{reconciliationStatus:'RECONCILED'});
@@ -242,7 +242,8 @@ function approveRequest_(token,d){return locked_(function(){return approveReques
 function verifyContribution_(token,d){return locked_(function(){return verifyContributionUnlocked_(token,d);});}
 function disburseRequest_(token,d){return locked_(function(){return disburseRequestUnlocked_(token,d);});}
 
-function recordBankAlert_(token,d){
+function recordBankAlert_(token,d){return locked_(function(){return recordBankAlertUnlocked_(token,d);});}
+function recordBankAlertUnlocked_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','BANK_ALERT_OFFICER']);
   const direction=String(d.direction||'').toUpperCase(),amount=Number(d.amount),ref=String(d.bankReference||'').trim();
   if(!['IN','OUT'].includes(direction)||!Number.isFinite(amount)||amount<=0||!ref)throw Error('Enter direction, a valid amount and the bank reference.');
@@ -255,6 +256,7 @@ function leaderListBankAlerts_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR']);
   return rows_('BankAlerts').slice(-100).reverse().map(a=>({direction:a.direction,amount:Number(a.amount),bankReference:a.bankReference,narration:a.narration,transactionDate:a.transactionDate,reconciliationStatus:a.reconciliationStatus}));
 }
+function ledgerBalance_(name){const l=rows_('Ledgers').find(x=>x.ledgerName===name);if(!l)throw Error('Ledger not configured: '+name);return Number(l.openingBalance||0)+rows_('Transactions').filter(t=>t.ledger===name&&t.status==='POSTED').reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);}
 function ledgerSummary_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
   return rows_('Ledgers').map(l=>{const posted=rows_('Transactions').filter(t=>t.ledger===l.ledgerName&&t.status==='POSTED');const balance=Number(l.openingBalance||0)+posted.reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);return{name:l.ledgerName,balance};});
