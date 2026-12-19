@@ -31,6 +31,8 @@ function doPost(e){
       case 'recordBankAlert': data=recordBankAlert_(body.token,d); break;
       case 'leaderListBankAlerts': data=leaderListBankAlerts_(body.token); break;
       case 'ledgerSummary': data=ledgerSummary_(body.token); break;
+      case 'financialReport': data=financialReport_(body.token); break;
+      case 'auditLog': data=auditLog_(body.token); break;
       default: throw Error('Unsupported action.');
     }
     return out({ok:true,data});
@@ -284,6 +286,21 @@ function ledgerSummary_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
   return rows_('Ledgers').map(l=>{const posted=rows_('Transactions').filter(t=>t.ledger===l.ledgerName&&t.status==='POSTED');const balance=Number(l.openingBalance||0)+posted.reduce((s,t)=>s+(t.direction==='IN'?1:-1)*Number(t.amount||0),0);return{name:l.ledgerName,balance};});
 }
+
+function financialReport_(token){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','CHAIRMAN','TREASURER','AUDITOR']);
+  return rows_('Ledgers').map(l=>{
+    const tx=rows_('Transactions').filter(t=>t.ledger===l.ledgerName&&t.status==='POSTED');
+    const credits=tx.filter(t=>t.direction==='IN').reduce((s,t)=>s+Number(t.amount||0),0);
+    const debits=tx.filter(t=>t.direction==='OUT').reduce((s,t)=>s+Number(t.amount||0),0);
+    return {ledger:l.ledgerName,openingBalance:Number(l.openingBalance||0),credits,debits,balance:Number(l.openingBalance||0)+credits-debits,transactionCount:tx.length};
+  });
+}
+function auditLog_(token){
+  const u=auth_(token);requireRole_(u,['SUPER_ADMIN','AUDITOR']);
+  return rows_('AuditLog').slice(-150).reverse().map(x=>({date:x.createdAt,actor:x.actorId,action:x.action,entityType:x.entityType,entityId:x.entityId,note:x.afterJson}));
+}
+
 function active_(v){return v===true||String(v).toLowerCase()==='true'||String(v)==='1';}
 function rows_(n){const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Run setupDatabase() first.');const s=SpreadsheetApp.openById(id).getSheetByName(n);if(!s||s.getLastRow()<2)return[];const a=s.getDataRange().getValues(),h=a.shift();return a.filter(r=>r.some(v=>v!=='')).map(r=>h.reduce((o,k,i)=>(o[k]=r[i],o),{}));}
 function add_(n,o){const s=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName(n);s.appendRow(T[n].map(k=>o[k]===undefined?'':o[k]));}
