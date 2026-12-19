@@ -11,7 +11,7 @@ Free-first, offline-capable cooperative management PWA for a school staff cooper
 
 ## Current development status
 
-Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`. The branch includes implementation and source-level checks; `main` remains untouched. GitHub Actions checks frontend, backend and service-worker JavaScript syntax, then runs source-level security contract tests and mocked Apps Script backend tests covering registration approval, privacy boundaries and idempotent offline submissions. The backend has not been deployed to Apps Script and no live end-to-end tests have been performed.
+Development is taking place on the separate branch `feature/cooperative-stages-1-to-8`. The branch includes implementation and source-level checks; `main` remains untouched. GitHub Actions checks frontend, backend and service-worker JavaScript syntax, then runs source-level security contract tests and mocked Apps Script backend tests covering registration approval, privacy boundaries, idempotent offline submissions, bank-matched contribution posting, and paired ledger transfer/reversal balances. The backend has not been deployed to Apps Script and no live end-to-end tests have been performed.
 
 Implemented in source (runtime testing still required):
 - Manual self-registration and Google sign-in foundation; both require Super Administrator approval and no staff number.
