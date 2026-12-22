@@ -20,6 +20,7 @@ function doPost(e){
       case 'claimOrganizationAdmin': data=claimOrganizationAdmin_(d); break;
       case 'platformListApplications': data=platformListApplications_(body.token); break;
       case 'platformReviewApplication': data=platformReviewApplication_(body.token,d); break;
+      case 'platformResendOwnerInvite': data=platformResendOwnerInvite_(body.token,d); break;
       case 'login': data=login_(d); break;
        case 'requestPasswordReset': data=requestPasswordReset_(d); break;
        case 'completePasswordReset': data=completePasswordReset_(d); break;
@@ -550,6 +551,7 @@ function backupDatabase_(){
 function createBackup_(token){const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);const r=backupDatabase_();return {message:'Database backup created in Google Drive: '+r.name};}
 function configureBackup_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  if(activeDatabaseId_()!==PropertiesService.getScriptProperties().getProperty('COOP_DB_ID'))throw Error('Automatic backup scheduling for additional organisations is not enabled yet. Use Back up database for a manual backup.');
   const frequency=String(d.frequency||'').toUpperCase();if(!['DAILY','WEEKLY'].includes(frequency))throw Error('Choose DAILY or WEEKLY backup frequency.');
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='scheduledBackup_').forEach(t=>ScriptApp.deleteTrigger(t));
   const builder=ScriptApp.newTrigger('scheduledBackup_').timeBased();if(frequency==='DAILY')builder.everyDays(1).create();else builder.everyWeeks(1).create();
@@ -657,6 +659,7 @@ function setLoanReminder_(token,d){return locked_(function(){
 });}
 function configureLoanReminders_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  if(activeDatabaseId_()!==PropertiesService.getScriptProperties().getProperty('COOP_DB_ID'))throw Error('Automatic loan reminders for additional organisations are not enabled yet.');
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='scheduledLoanReminders_').forEach(t=>ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('scheduledLoanReminders_').timeBased().everyDays(1).create();
   audit_(u.userId,'LOAN_REMINDERS_SCHEDULED','Settings','LOAN_REMINDERS',{}, {frequency:'DAILY'});
@@ -855,6 +858,16 @@ function platformReviewApplication_(token,d){
   registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'ORGANIZATION_PROVISIONED',entityType:'Organization',entityId:organizationId,detailsJson:JSON.stringify({organizationCode:code,databaseId:provision.databaseId,driveFolderId:provision.driveFolderId}),createdAt:now});
   MailApp.sendEmail({to:app.email,subject:'Your cooperative workspace is approved',body:'Your organisation '+app.organizationName+' has been approved.\\nOrganisation code: '+code+'\\nOne-time administrator invitation code: '+invite+'\\nClaim your organisation administrator account within 24 hours. Use the organisation code and invitation code in the cooperative portal.'});
   return {message:'Organisation approved and its separate database and Drive folder have been created. The administrator invitation has been emailed.',organizationCode:code};
+}
+function platformResendOwnerInvite_(token,d){
+  const actor=platformAdmin_(token),app=registryRows_('OrganizationApplications').find(a=>a.applicationId===String(d.applicationId||''));
+  if(!app||app.status!=='APPROVED'||app.ownerInviteClaimedAt)throw Error('An approved, unclaimed organisation invitation was not found.');
+  const org=registryRows_('Organizations').find(o=>o.organizationId===app.organizationId&&o.status==='ACTIVE');if(!org)throw Error('Organisation workspace is not active.');
+  const invite=uid_().replace(/-/g,'').slice(0,12).toUpperCase(),salt=uid_(),now=new Date().toISOString();
+  registryUpdate_('OrganizationApplications','applicationId',app.applicationId,{ownerInviteHash:hash_(invite,salt),ownerInviteSalt:salt,ownerInviteExpiresAt:new Date(Date.now()+24*60*60*1000).toISOString()});
+  MailApp.sendEmail({to:app.email,subject:'Your cooperative administrator invitation',body:'Your organisation workspace is ready.\\nOrganisation code: '+org.organizationCode+'\\nOne-time administrator invitation code: '+invite+'\\nThis code expires in 24 hours.'});
+  registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'OWNER_INVITATION_RESENT',entityType:'Application',entityId:app.applicationId,detailsJson:JSON.stringify({organizationCode:org.organizationCode}),createdAt:now});
+  return {message:'A fresh administrator invitation has been emailed.'};
 }
 function claimOrganizationAdmin_(d){
   const code=String(d.organizationCode||'').trim().toUpperCase(),invite=String(d.inviteCode||'').trim().toUpperCase(),name=String(d.fullName||'').trim(),password=String(d.password||''),email=String(d.email||'').trim().toLowerCase();
