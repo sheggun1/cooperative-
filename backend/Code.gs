@@ -313,7 +313,7 @@ function adminRevokeRoleUnlocked_(token,d){
   const assignment=rows_('UserRoles').find(x=>x.userId===user.userId&&x.roleId===role.roleId&&active_(x.active));
   if(!assignment)throw Error('That role is not currently assigned.');
   if(role.roleName==='SUPER_ADMIN'&&rows_('UserRoles').filter(x=>x.roleId===role.roleId&&active_(x.active)).length<=1)throw Error('At least one Super Administrator must remain active.');
-  const sh=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName('UserRoles');
+  const sh=SpreadsheetApp.openById(activeDatabaseId_()).getSheetByName('UserRoles');
   const data=sh.getDataRange().getValues(),headers=data[0],roleCol=headers.indexOf('roleId'),activeCol=headers.indexOf('active'),userCol=headers.indexOf('userId');
   for(let i=1;i<data.length;i++)if(String(data[i][userCol])===String(user.userId)&&String(data[i][roleCol])===String(role.roleId)&&active_(data[i][activeCol]))sh.getRange(i+1,activeCol+1).setValue(false);
   audit_(actor.userId,'ROLE_REVOKED','User',user.userId,{}, {role:role.roleName,memberId:member.memberId});
@@ -541,7 +541,7 @@ function approveLedgerTransfer_(token,d){return locked_(function(){
 });}
 
 function backupDatabase_(){
-  const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Database is not configured.');
+  const id=activeDatabaseId_();
   const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd_HH-mm');
   const copy=DriveApp.getFileById(id).makeCopy('Staff Cooperative Backup '+stamp);
   audit_('SYSTEM','DATABASE_BACKUP_CREATED','DriveFile',copy.getId(),{}, {name:copy.getName()});
@@ -805,9 +805,9 @@ function resolveOrganizationDatabase_(code){
   return String(org.databaseId);
 }
 function applyOrganization_(d){
+  if(!PropertiesService.getScriptProperties().getProperty('PLATFORM_DB_ID'))throw Error('The platform is not ready to receive applications.');
   const name=String(d.organizationName||'').trim(),type=String(d.organizationType||'').trim(),contact=String(d.contactName||'').trim(),email=String(d.email||'').trim().toLowerCase(),phone=String(d.phone||'').trim(),purpose=String(d.purpose||'').trim();
   if(name.length<3||name.length>120||contact.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||phone.length<7)throw Error('Enter the organisation name, contact person, valid email and phone number.');
-  if(!registryRows_('Organizations').length&& !PropertiesService.getScriptProperties().getProperty('PLATFORM_DB_ID'))throw Error('The platform is not ready to receive applications.');
   const pending=registryRows_('OrganizationApplications').find(a=>a.email===email&&a.status==='PENDING');
   if(pending)throw Error('An organisation application from this email is already awaiting review.');
   const id=uid_(),now=new Date().toISOString();
