@@ -813,7 +813,7 @@ function resolveOrganizationDatabase_(code){
 function applyOrganization_(d){
   if(!PropertiesService.getScriptProperties().getProperty('PLATFORM_DB_ID'))throw Error('The platform is not ready to receive applications.');
   const name=String(d.organizationName||'').trim(),type=String(d.organizationType||'').trim(),contact=String(d.contactName||'').trim(),email=String(d.email||'').trim().toLowerCase(),phone=String(d.phone||'').trim(),purpose=String(d.purpose||'').trim();
-  if(name.length<3||name.length>120||contact.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||phone.length<7)throw Error('Enter the organisation name, contact person, valid email and phone number.');
+  if(name.length<3||name.length>120||contact.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||phone.length<7)throw Error('Enter the organisation name, contact person, valid email and phone number.');
   const cache=CacheService.getScriptCache(),throttleKey='org-application:'+hash_(email,'org-application'),attempts=Number(cache.get(throttleKey)||0);if(attempts>=3)throw Error('Too many organisation applications from this email. Please try again later.');cache.put(throttleKey,String(attempts+1),3600);
   const pending=registryRows_('OrganizationApplications').find(a=>a.email===email&&a.status==='PENDING');
   if(pending)throw Error('An organisation application from this email is already awaiting review.');
@@ -876,7 +876,7 @@ function platformResendOwnerInvite_(token,d){
 }
 function claimOrganizationAdmin_(d){
   const code=String(d.organizationCode||'').trim().toUpperCase(),invite=String(d.inviteCode||'').trim().toUpperCase(),name=String(d.fullName||'').trim(),password=String(d.password||''),email=String(d.email||'').trim().toLowerCase();
-  if(name.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||password.length<12||!invite)throw Error('Enter your name, application email, invitation code and a password of at least 12 characters.');
+  if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||!invite)throw Error('Enter your name, application email, invitation code and a password of at least 12 characters.');
   const app=registryRows_('OrganizationApplications').find(a=>a.organizationCode===code&&a.status==='APPROVED'&&a.email===email&&!a.ownerInviteClaimedAt);
   if(!app||new Date(app.ownerInviteExpiresAt).getTime()<=Date.now()||hash_(invite,app.ownerInviteSalt)!==app.ownerInviteHash)throw Error('The administrator invitation is invalid, expired or already used.');
   const existing=rows_('Users').find(u=>String(u.email).toLowerCase()===email);if(existing)throw Error('An account with this email already exists in this organisation.');
