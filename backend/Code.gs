@@ -814,6 +814,7 @@ function applyOrganization_(d){
   if(!PropertiesService.getScriptProperties().getProperty('PLATFORM_DB_ID'))throw Error('The platform is not ready to receive applications.');
   const name=String(d.organizationName||'').trim(),type=String(d.organizationType||'').trim(),contact=String(d.contactName||'').trim(),email=String(d.email||'').trim().toLowerCase(),phone=String(d.phone||'').trim(),purpose=String(d.purpose||'').trim();
   if(name.length<3||name.length>120||contact.length<2||!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)||phone.length<7)throw Error('Enter the organisation name, contact person, valid email and phone number.');
+  const cache=CacheService.getScriptCache(),throttleKey='org-application:'+hash_(email,'org-application'),attempts=Number(cache.get(throttleKey)||0);if(attempts>=3)throw Error('Too many organisation applications from this email. Please try again later.');cache.put(throttleKey,String(attempts+1),3600);
   const pending=registryRows_('OrganizationApplications').find(a=>a.email===email&&a.status==='PENDING');
   if(pending)throw Error('An organisation application from this email is already awaiting review.');
   const id=uid_(),now=new Date().toISOString();
@@ -828,7 +829,7 @@ function platformAdmin_(token){
 }
 function platformListApplications_(token){
   platformAdmin_(token);
-  return registryRows_('OrganizationApplications').slice(-200).reverse().map(a=>({applicationId:a.applicationId,organizationName:a.organizationName,organizationType:a.organizationType,contactName:a.contactName,email:a.email,phone:a.phone,purpose:a.purpose,status:a.status,createdAt:a.createdAt,organizationCode:a.organizationCode||''}));
+  return registryRows_('OrganizationApplications').slice(-200).reverse().map(a=>({applicationId:a.applicationId,organizationName:a.organizationName,organizationType:a.organizationType,contactName:a.contactName,email:a.email,phone:a.phone,purpose:a.purpose,status:a.status,createdAt:a.createdAt,organizationCode:a.organizationCode||'',ownerInviteClaimedAt:a.ownerInviteClaimedAt||''}));
 }
 function createTenantDatabase_(organizationName){
   const ss=SpreadsheetApp.create(organizationName+' Cooperative Database');
