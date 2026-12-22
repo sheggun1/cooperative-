@@ -845,9 +845,11 @@ function createTenantDatabase_(organizationName,applicationId){
   }
   Object.keys(T).forEach(name=>ensureTable_(ss,name,T[name]));
   const roleSheet=ss.getSheetByName('Roles');
-  if(roleSheet.getLastRow()<2)ROLE_NAMES.forEach(role=>roleSheet.appendRow([uid_(),role,role.replace(/_/g,' '),true]));
+  const existingRoles=roleSheet.getLastRow()>1?roleSheet.getRange(2,1,roleSheet.getLastRow()-1,roleSheet.getLastColumn()).getValues().map(r=>String(r[1])):[];
+  ROLE_NAMES.filter(role=>!existingRoles.includes(role)).forEach(role=>roleSheet.appendRow([uid_(),role,role.replace(/_/g,' '),true]));
   const ledgerSheet=ss.getSheetByName('Ledgers');
-  if(ledgerSheet.getLastRow()<2)LEDGER_NAMES.forEach(name=>ledgerSheet.appendRow([uid_(),name,0,true]));
+  const existingLedgers=ledgerSheet.getLastRow()>1?ledgerSheet.getRange(2,1,ledgerSheet.getLastRow()-1,ledgerSheet.getLastColumn()).getValues().map(r=>String(r[1])):[];
+  LEDGER_NAMES.filter(name=>!existingLedgers.includes(name)).forEach(name=>ledgerSheet.appendRow([uid_(),name,0,true]));
   app=registryRows_('OrganizationApplications').find(x=>x.applicationId===applicationId);
   let folderId=String(app.provisioningFolderId||'');
   if(!folderId){const folder=DriveApp.createFolder(organizationName+' Cooperative Files');folderId=folder.getId();registryUpdate_('OrganizationApplications','applicationId',applicationId,{provisioningFolderId:folderId});}
