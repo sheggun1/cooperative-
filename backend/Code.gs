@@ -4,11 +4,25 @@ const T={Members:['memberId','staffNo','fullName','email','phone','status','join
 const ROLE_NAMES=['SUPER_ADMIN','CHAIRMAN','TREASURER','SECRETARY','LOAN_COMMITTEE','WELFARE_OFFICER','PAYMENT_VERIFIER','BANK_ALERT_OFFICER','AUDITOR','MEMBER'];
 const LEDGER_NAMES=["Members' Savings & Contributions",'Loan Fund','Welfare Fund','General Expenses'];
 function doGet(){return out({ok:true,app:'Staff Cooperative API',version:V});}
+// Apps Script gives each web-app execution its own global runtime. This variable is
+// deliberately execution-local; never use Script Properties as request-scoped tenant routing.
+var REQUEST_DB_ID = '';
 function doPost(e){
   try {
     const body=JSON.parse(e&&e.postData&&e.postData.contents||'{}'), d=body.data||{};
     let data;
+    if(body.action==='applyOrganization'){
+      data=locked_(function(){return applyOrganization_(d);});
+      return out({ok:true,data});
+    }
+    REQUEST_DB_ID=resolveOrganizationDatabase_(String(body.organizationCode||d.organizationCode||''));
     switch(body.action){
+      case 'claimOrganizationAdmin': data=locked_(function(){return claimOrganizationAdmin_(d);}); break;
+      case 'platformListApplications': data=platformListApplications_(body.token); break;
+      case 'platformReviewApplication': data=locked_(function(){return platformReviewApplication_(body.token,d);}); break;
+      case 'platformResendOwnerInvite': data=locked_(function(){return platformResendOwnerInvite_(body.token,d);}); break;
+      case 'platformListOrganizations': data=platformListOrganizations_(body.token); break;
+      case 'platformSetOrganizationStatus': data=locked_(function(){return platformSetOrganizationStatus_(body.token,d);}); break;
       case 'login': data=login_(d); break;
        case 'requestPasswordReset': data=requestPasswordReset_(d); break;
        case 'completePasswordReset': data=completePasswordReset_(d); break;
@@ -64,6 +78,7 @@ function doPost(e){
     }
     return out({ok:true,data});
   } catch(err) { return out({ok:false,error:String(err.message||err)}); }
+  finally { REQUEST_DB_ID=''; }
 }
 function out(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON);}
 function setupDatabase(){let p=PropertiesService.getScriptProperties(),id=p.getProperty('COOP_DB_ID'),ss=id?SpreadsheetApp.openById(id):SpreadsheetApp.create('Staff Cooperative Database');p.setProperty('COOP_DB_ID',ss.getId());Object.keys(T).forEach(n=>{let s=ss.getSheetByName(n)||ss.insertSheet(n);if(!s.getLastRow())s.appendRow(T[n]);else{const h=s.getRange(1,1,1,s.getLastColumn()).getValues()[0].map(String),missing=T[n].filter(k=>!h.includes(k));if(missing.length)s.getRange(1,s.getLastColumn()+1,1,missing.length).setValues([missing]);}s.setFrozenRows(1);});const roleSh=ss.getSheetByName('Roles');const existing=rows_('Roles');ROLE_NAMES.forEach(n=>{if(!existing.some(r=>r.roleName===n))add_('Roles',{roleId:uid_(),roleName:n,description:n.replace(/_/g,' '),active:true});});LEDGER_NAMES.forEach(n=>{if(!rows_('Ledgers').some(r=>r.ledgerName===n))add_('Ledgers',{ledgerId:uid_(),ledgerName:n,openingBalance:0,active:true});});Logger.log('Database ready: '+ss.getUrl());return ss.getUrl();}
@@ -301,7 +316,7 @@ function adminRevokeRoleUnlocked_(token,d){
   const assignment=rows_('UserRoles').find(x=>x.userId===user.userId&&x.roleId===role.roleId&&active_(x.active));
   if(!assignment)throw Error('That role is not currently assigned.');
   if(role.roleName==='SUPER_ADMIN'&&rows_('UserRoles').filter(x=>x.roleId===role.roleId&&active_(x.active)).length<=1)throw Error('At least one Super Administrator must remain active.');
-  const sh=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName('UserRoles');
+  const sh=SpreadsheetApp.openById(activeDatabaseId_()).getSheetByName('UserRoles');
   const data=sh.getDataRange().getValues(),headers=data[0],roleCol=headers.indexOf('roleId'),activeCol=headers.indexOf('active'),userCol=headers.indexOf('userId');
   for(let i=1;i<data.length;i++)if(String(data[i][userCol])===String(user.userId)&&String(data[i][roleCol])===String(role.roleId)&&active_(data[i][activeCol]))sh.getRange(i+1,activeCol+1).setValue(false);
   audit_(actor.userId,'ROLE_REVOKED','User',user.userId,{}, {role:role.roleName,memberId:member.memberId});
@@ -529,15 +544,17 @@ function approveLedgerTransfer_(token,d){return locked_(function(){
 });}
 
 function backupDatabase_(){
-  const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Database is not configured.');
+  const id=activeDatabaseId_();
   const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd_HH-mm');
-  const copy=DriveApp.getFileById(id).makeCopy('Staff Cooperative Backup '+stamp);
-  audit_('SYSTEM','DATABASE_BACKUP_CREATED','DriveFile',copy.getId(),{}, {name:copy.getName()});
+  const org=registryRows_('Organizations').find(o=>o.databaseId===id&&o.status==='ACTIVE');
+  const copy=org&&org.driveFolderId?DriveApp.getFileById(id).makeCopy((org.name||'Cooperative')+' Backup '+stamp,DriveApp.getFolderById(org.driveFolderId)):DriveApp.getFileById(id).makeCopy('Staff Cooperative Backup '+stamp);
+  audit_('SYSTEM','DATABASE_BACKUP_CREATED','DriveFile',copy.getId(),{}, {name:copy.getName(),organizationId:org?org.organizationId:''});
   return {fileId:copy.getId(),name:copy.getName()};
 }
 function createBackup_(token){const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);const r=backupDatabase_();return {message:'Database backup created in Google Drive: '+r.name};}
 function configureBackup_(token,d){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  if(activeDatabaseId_()!==PropertiesService.getScriptProperties().getProperty('COOP_DB_ID'))throw Error('Automatic backup scheduling for additional organisations is not enabled yet. Use Back up database for a manual backup.');
   const frequency=String(d.frequency||'').toUpperCase();if(!['DAILY','WEEKLY'].includes(frequency))throw Error('Choose DAILY or WEEKLY backup frequency.');
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='scheduledBackup_').forEach(t=>ScriptApp.deleteTrigger(t));
   const builder=ScriptApp.newTrigger('scheduledBackup_').timeBased();if(frequency==='DAILY')builder.everyDays(1).create();else builder.everyWeeks(1).create();
@@ -645,6 +662,7 @@ function setLoanReminder_(token,d){return locked_(function(){
 });}
 function configureLoanReminders_(token){
   const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);
+  if(activeDatabaseId_()!==PropertiesService.getScriptProperties().getProperty('COOP_DB_ID'))throw Error('Automatic loan reminders for additional organisations are not enabled yet.');
   ScriptApp.getProjectTriggers().filter(t=>t.getHandlerFunction()==='scheduledLoanReminders_').forEach(t=>ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('scheduledLoanReminders_').timeBased().everyDays(1).create();
   audit_(u.userId,'LOAN_REMINDERS_SCHEDULED','Settings','LOAN_REMINDERS',{}, {frequency:'DAILY'});
@@ -719,14 +737,216 @@ function restoreDatabaseFromBackup(){
   const snapshot=backupDatabase_();
   audit_('SCRIPT_OWNER','DATABASE_RESTORE_STARTED','DriveFile',backupId,{activeDatabaseId:currentId},{preRestoreSnapshot:snapshot.fileId});
   props.setProperty('COOP_DB_ID',backupId);
+  try{const org=registryRows_('Organizations').find(o=>o.databaseId===currentId);if(org)registryUpdate_('Organizations','organizationId',org.organizationId,{databaseId:backupId});}catch(registryError){throw Error('Backup restored in script settings, but the organisation registry could not be updated. Contact the platform administrator before using the portal.');}
   audit_('SCRIPT_OWNER','DATABASE_RESTORED','DriveFile',backupId,{activeDatabaseId:currentId},{restoredAt:new Date().toISOString(),preRestoreSnapshot:snapshot.fileId});
   props.deleteProperty('RESTORE_BACKUP_FILE_ID');
   return 'Database restored from the selected backup. A pre-restore snapshot was saved in Drive: '+snapshot.name;
 }
 
+
+/* ---------------- Multi-organisation control plane ----------------
+   Run setupMultiOrganizationPlatform() once from the Apps Script editor.
+   It registers the existing COOP_DB_ID as the first organisation without
+   moving, copying, or modifying its financial records. */
+const PLATFORM_TABLES={
+  Organizations:['organizationId','organizationCode','name','databaseId','driveFolderId','ownerEmail','status','createdAt','approvedAt','approvedBy'],
+  OrganizationApplications:['applicationId','organizationName','organizationType','contactName','email','phone','purpose','status','createdAt','reviewedAt','reviewedBy','decisionNote','organizationId','organizationCode','ownerInviteHash','ownerInviteSalt','ownerInviteExpiresAt','ownerInviteClaimedAt','provisioningDatabaseId','provisioningFolderId'],
+  PlatformAudit:['eventId','actorEmail','action','entityType','entityId','detailsJson','createdAt'],
+  PlatformAdmins:['email','status','createdAt','createdBy']
+};
+function setupMultiOrganizationPlatform(){
+  const props=PropertiesService.getScriptProperties();
+  const tenantId=props.getProperty('COOP_DB_ID');
+  if(!tenantId)throw Error('Run the existing setupDatabase() first.');
+  const tenant=SpreadsheetApp.openById(tenantId);
+  const adminUsers=rows_('Users').filter(u=>u.status==='ACTIVE'&&rows_('UserRoles').some(ur=>ur.userId===u.userId&&active_(ur.active)&&rows_('Roles').some(r=>r.roleId===ur.roleId&&r.roleName==='SUPER_ADMIN'&&active_(r.active))));
+  if(!adminUsers.length)throw Error('Create the existing Super Administrator before setting up the platform.');
+  let adminEmail=String(props.getProperty('PLATFORM_ADMIN_EMAIL')||adminUsers[0].email||'').trim().toLowerCase();
+  if(!adminUsers.some(u=>String(u.email).toLowerCase()===adminEmail))throw Error('PLATFORM_ADMIN_EMAIL must match an active Super Administrator in the existing cooperative.');
+  props.setProperty('PLATFORM_ADMIN_EMAIL',adminEmail);
+  let registryId=props.getProperty('PLATFORM_DB_ID'),registry;
+  if(registryId)registry=SpreadsheetApp.openById(registryId);
+  else {registry=SpreadsheetApp.create('Cooperative Platform Registry');registryId=registry.getId();props.setProperty('PLATFORM_DB_ID',registryId);}
+  Object.keys(PLATFORM_TABLES).forEach(name=>ensureTable_(registry,name,PLATFORM_TABLES[name]));
+  if(!registryRows_('PlatformAdmins').some(x=>String(x.email).toLowerCase()===adminEmail))registryAdd_('PlatformAdmins',{email:adminEmail,status:'ACTIVE',createdAt:new Date().toISOString(),createdBy:'PLATFORM_SETUP'});
+  const orgs=registryRows_('Organizations');
+  if(!orgs.some(o=>o.databaseId===tenantId)){
+    const code=String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001').trim().toUpperCase();
+    if(!/^[A-Z0-9-]{4,24}$/.test(code))throw Error('INITIAL_ORGANIZATION_CODE must be 4 to 24 letters, numbers or hyphens.');
+    const name=String(props.getProperty('INITIAL_ORGANIZATION_NAME')||'Existing Cooperative').trim();
+    if(registryRows_('Organizations').some(o=>String(o.organizationCode).toUpperCase()===code))throw Error('INITIAL_ORGANIZATION_CODE is already assigned to another organisation. Choose a unique code.');
+    const folder=DriveApp.createFolder(name+' Cooperative Files');
+    DriveApp.getFileById(tenantId).moveTo(folder);
+    registryAdd_('Organizations',{organizationId:uid_(),organizationCode:code,name,databaseId:tenantId,driveFolderId:folder.getId(),ownerEmail:adminEmail,status:'ACTIVE',createdAt:new Date().toISOString(),approvedAt:new Date().toISOString(),approvedBy:'PLATFORM_SETUP'});
+  }
+  Logger.log('Multi-organisation platform registry ready: '+registry.getUrl());
+  Logger.log('Initial organisation code: '+String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001'));
+  Logger.log('Platform administrator: '+adminEmail);
+  return registry.getUrl();
+}
+function ensureTable_(ss,name,headers){
+  let sh=ss.getSheetByName(name)||ss.insertSheet(name);
+  if(!sh.getLastRow())sh.appendRow(headers);
+  else {const current=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(String),missing=headers.filter(h=>!current.includes(h));if(missing.length)sh.getRange(1,sh.getLastColumn()+1,1,missing.length).setValues([missing]);}
+  sh.setFrozenRows(1);
+}
+function platformRegistry_(){
+  const id=PropertiesService.getScriptProperties().getProperty('PLATFORM_DB_ID');
+  if(!id)throw Error('Platform registry is not configured. Run setupMultiOrganizationPlatform() first.');
+  return SpreadsheetApp.openById(id);
+}
+function registryRows_(name){
+  const sh=platformRegistry_().getSheetByName(name);if(!sh||sh.getLastRow()<2)return[];
+  const data=sh.getDataRange().getValues(),headers=data.shift();
+  return data.filter(r=>r.some(v=>v!=='')).map(r=>headers.reduce((o,k,i)=>(o[k]=r[i],o),{}));
+}
+function registryAdd_(name,obj){
+  const sh=platformRegistry_().getSheetByName(name);if(!sh)throw Error('Platform registry table missing: '+name);
+  const h=sh.getRange(1,1,1,sh.getLastColumn()).getValues()[0].map(String);
+  sh.appendRow(h.map(k=>obj[k]===undefined?'':obj[k]));
+}
+function registryUpdate_(name,key,value,patch){
+  const sh=platformRegistry_().getSheetByName(name),data=sh.getDataRange().getValues(),h=data[0],c=h.indexOf(key);
+  for(let i=1;i<data.length;i++)if(String(data[i][c])===String(value)){Object.keys(patch).forEach(k=>{const j=h.indexOf(k);if(j>=0)sh.getRange(i+1,j+1).setValue(patch[k]);});return true;}
+  return false;
+}
+function resolveOrganizationDatabase_(code){
+  if(!/^[A-Z0-9-]{4,24}$/.test(String(code||'').trim().toUpperCase()))throw Error('Enter your organisation code to continue.');
+  const org=registryRows_('Organizations').find(o=>String(o.organizationCode).toUpperCase()===String(code).toUpperCase());
+  if(!org||org.status!=='ACTIVE')throw Error('Organisation code not found or organisation is not active.');
+  if(!org.databaseId)throw Error('Organisation database is not ready. Contact the platform administrator.');
+  return String(org.databaseId);
+}
+function applyOrganization_(d){
+  if(!PropertiesService.getScriptProperties().getProperty('PLATFORM_DB_ID'))throw Error('The platform is not ready to receive applications.');
+  const name=String(d.organizationName||'').trim(),type=String(d.organizationType||'').trim(),contact=String(d.contactName||'').trim(),email=String(d.email||'').trim().toLowerCase(),phone=String(d.phone||'').trim(),purpose=String(d.purpose||'').trim();
+  if(name.length<3||name.length>120||contact.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||phone.length<7)throw Error('Enter the organisation name, contact person, valid email and phone number.');
+  const cache=CacheService.getScriptCache(),throttleKey='org-application:'+hash_(email,'org-application'),attempts=Number(cache.get(throttleKey)||0);if(attempts>=3)throw Error('Too many organisation applications from this email. Please try again later.');cache.put(throttleKey,String(attempts+1),3600);
+  const pending=registryRows_('OrganizationApplications').find(a=>a.email===email&&a.status==='PENDING');
+  if(pending)throw Error('An organisation application from this email is already awaiting review.');
+  const id=uid_(),now=new Date().toISOString();
+  registryAdd_('OrganizationApplications',{applicationId:id,organizationName:name,organizationType:type,contactName:contact,email,phone,purpose,status:'PENDING',createdAt:now});
+  return {status:'PENDING',message:'Organisation application received. The platform administrator will review it.'};
+}
+function platformAdmin_(token){
+  const u=auth_(token),allowed=String(PropertiesService.getScriptProperties().getProperty('PLATFORM_ADMIN_EMAIL')||'').trim().toLowerCase();
+  const grant=registryRows_('PlatformAdmins').find(x=>String(x.email).toLowerCase()===String(u.email).toLowerCase()&&x.status==='ACTIVE');
+  if(!allowed||String(u.email).toLowerCase()!==allowed||!grant)throw Error('Only an active platform administrator can perform this action.');
+  requireRole_(u,['SUPER_ADMIN']);
+  return u;
+}
+function platformListApplications_(token){
+  platformAdmin_(token);
+  return registryRows_('OrganizationApplications').slice(-200).reverse().map(a=>({applicationId:a.applicationId,organizationName:a.organizationName,organizationType:a.organizationType,contactName:a.contactName,email:a.email,phone:a.phone,purpose:a.purpose,status:a.status,createdAt:a.createdAt,organizationCode:a.organizationCode||'',ownerInviteClaimedAt:a.ownerInviteClaimedAt||''}));
+}
+function platformListOrganizations_(token){
+  platformAdmin_(token);
+  return registryRows_('Organizations').slice(-300).reverse().map(o=>({organizationId:o.organizationId,organizationCode:o.organizationCode,name:o.name,ownerEmail:o.ownerEmail,status:o.status,createdAt:o.createdAt,approvedAt:o.approvedAt}));
+}
+function platformSetOrganizationStatus_(token,d){
+  const actor=platformAdmin_(token),org=registryRows_('Organizations').find(o=>o.organizationId===String(d.organizationId||''));
+  if(!org)throw Error('Organisation not found.');
+  const status=String(d.status||'').toUpperCase();
+  if(!['ACTIVE','SUSPENDED','ARCHIVED'].includes(status))throw Error('Choose ACTIVE, SUSPENDED or ARCHIVED.');
+  if(org.status===status)return {message:'Organisation already has that status.'};
+  if(org.databaseId===PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')&&status!=='ACTIVE')throw Error('The initial platform administration organisation cannot be suspended or archived.');
+  if(org.status==='ARCHIVED'&&status!=='ARCHIVED')throw Error('An archived organisation cannot be reactivated.');
+  if(status==='ARCHIVED'&&org.status==='ACTIVE')throw Error('Suspend the organisation before archiving it.');
+  registryUpdate_('Organizations','organizationId',org.organizationId,{status});
+  if(status!=='ACTIVE'&&org.databaseId){
+    const sh=SpreadsheetApp.openById(org.databaseId).getSheetByName('Sessions');
+    if(sh&&sh.getLastRow()>1){
+      const values=sh.getDataRange().getValues(),headers=values[0],revoked=headers.indexOf('revokedAt');
+      if(revoked>=0)for(let i=1;i<values.length;i++)if(!values[i][revoked])sh.getRange(i+1,revoked+1).setValue(new Date().toISOString());
+    }
+  }
+  const now=new Date().toISOString();
+  registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'ORGANIZATION_STATUS_CHANGED',entityType:'Organization',entityId:org.organizationId,detailsJson:JSON.stringify({from:org.status,to:status}),createdAt:now});
+  return {message:'Organisation '+org.organizationCode+' is now '+status+'.'};
+}
+function createTenantDatabase_(organizationName,applicationId){
+  let app=registryRows_('OrganizationApplications').find(x=>x.applicationId===applicationId);
+  if(!app)throw Error('Organisation application was not found during provisioning.');
+  let databaseId=String(app.provisioningDatabaseId||''),ss;
+  if(databaseId)ss=SpreadsheetApp.openById(databaseId);
+  else {
+    ss=SpreadsheetApp.create(organizationName+' Cooperative Database');
+    databaseId=ss.getId();
+    registryUpdate_('OrganizationApplications','applicationId',applicationId,{status:'PROVISIONING',provisioningDatabaseId:databaseId});
+  }
+  Object.keys(T).forEach(name=>ensureTable_(ss,name,T[name]));
+  const roleSheet=ss.getSheetByName('Roles');
+  const existingRoles=roleSheet.getLastRow()>1?roleSheet.getRange(2,1,roleSheet.getLastRow()-1,roleSheet.getLastColumn()).getValues().map(r=>String(r[1])):[];
+  ROLE_NAMES.filter(role=>!existingRoles.includes(role)).forEach(role=>roleSheet.appendRow([uid_(),role,role.replace(/_/g,' '),true]));
+  const ledgerSheet=ss.getSheetByName('Ledgers');
+  const existingLedgers=ledgerSheet.getLastRow()>1?ledgerSheet.getRange(2,1,ledgerSheet.getLastRow()-1,ledgerSheet.getLastColumn()).getValues().map(r=>String(r[1])):[];
+  LEDGER_NAMES.filter(name=>!existingLedgers.includes(name)).forEach(name=>ledgerSheet.appendRow([uid_(),name,0,true]));
+  app=registryRows_('OrganizationApplications').find(x=>x.applicationId===applicationId);
+  let folderId=String(app.provisioningFolderId||'');
+  if(!folderId){const folder=DriveApp.createFolder(organizationName+' Cooperative Files');folderId=folder.getId();registryUpdate_('OrganizationApplications','applicationId',applicationId,{provisioningFolderId:folderId});}
+  DriveApp.getFileById(databaseId).moveTo(DriveApp.getFolderById(folderId));
+  return {databaseId,driveFolderId:folderId};
+}
+function platformReviewApplication_(token,d){
+  const actor=platformAdmin_(token),app=registryRows_('OrganizationApplications').find(a=>a.applicationId===String(d.applicationId||''));
+  if(!app||!['PENDING','PROVISIONING'].includes(app.status))throw Error('Pending organisation application not found.');
+  const decision=String(d.decision||'').toUpperCase(),note=String(d.note||'').trim(),now=new Date().toISOString();
+  if(!['APPROVE','REJECT'].includes(decision))throw Error('Choose APPROVE or REJECT.');
+  if(decision==='REJECT'){
+    if(app.status!=='PENDING')throw Error('A workspace that has started provisioning cannot be rejected here.');
+    if(note.length<3)throw Error('Enter a brief reason for rejecting this application.');
+    registryUpdate_('OrganizationApplications','applicationId',app.applicationId,{status:'REJECTED',reviewedAt:now,reviewedBy:actor.userId,decisionNote:note});
+    registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'ORGANIZATION_APPLICATION_REJECTED',entityType:'Application',entityId:app.applicationId,detailsJson:JSON.stringify({email:app.email,note}),createdAt:now});
+    return {message:'Organisation application rejected.'};
+  }
+  if(app.status==='PENDING')registryUpdate_('OrganizationApplications','applicationId',app.applicationId,{status:'PROVISIONING',reviewedAt:now,reviewedBy:actor.userId});
+  const provision=createTenantDatabase_(app.organizationName,app.applicationId);
+  let org=registryRows_('Organizations').find(o=>o.databaseId===provision.databaseId),code=app.organizationCode||'';
+  if(!org){
+    if(!code){do{code=(app.organizationName.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,5)||'ORG')+'-'+uid_().replace(/-/g,'').slice(0,4).toUpperCase();}while(registryRows_('Organizations').some(o=>o.organizationCode===code));}
+    const organizationId=uid_();
+    registryAdd_('Organizations',{organizationId,organizationCode:code,name:app.organizationName,databaseId:provision.databaseId,driveFolderId:provision.driveFolderId,ownerEmail:app.email,status:'ACTIVE',createdAt:now,approvedAt:now,approvedBy:actor.userId});
+    registryUpdate_('OrganizationApplications','applicationId',app.applicationId,{organizationCode:code,organizationId});
+  }else code=org.organizationCode;
+  const latest=registryRows_('OrganizationApplications').find(a=>a.applicationId===app.applicationId);
+  const invite=latest.ownerInviteHash&&!latest.ownerInviteClaimedAt?'':uid_().replace(/-/g,'').slice(0,12).toUpperCase(),salt=uid_();
+  const invitePatch={status:'APPROVED',reviewedAt:now,reviewedBy:actor.userId,organizationCode:code,organizationId:org?org.organizationId:latest.organizationId};
+  if(invite){invitePatch.ownerInviteHash=hash_(invite,salt);invitePatch.ownerInviteSalt=salt;invitePatch.ownerInviteExpiresAt=new Date(Date.now()+24*60*60*1000).toISOString();}
+  registryUpdate_('OrganizationApplications','applicationId',app.applicationId,invitePatch);
+  registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'ORGANIZATION_PROVISIONED',entityType:'Organization',entityId:invitePatch.organizationId,detailsJson:JSON.stringify({organizationCode:code,databaseId:provision.databaseId,driveFolderId:provision.driveFolderId}),createdAt:now});
+  if(invite)MailApp.sendEmail({to:app.email,subject:'Your cooperative workspace is approved',body:'Your organisation '+app.organizationName+' has been approved.\\nOrganisation code: '+code+'\\nOne-time administrator invitation code: '+invite+'\\nClaim your organisation administrator account within 24 hours. Use the organisation code and invitation code in the cooperative portal.'});
+  return {message:invite?'Organisation approved and its separate database and Drive folder have been created. The administrator invitation has been emailed.':'Organisation provisioning completed. Use the resend invitation action to issue an administrator invitation.',organizationCode:code};
+}
+function platformResendOwnerInvite_(token,d){
+  const actor=platformAdmin_(token),app=registryRows_('OrganizationApplications').find(a=>a.applicationId===String(d.applicationId||''));
+  if(!app||app.status!=='APPROVED'||app.ownerInviteClaimedAt)throw Error('An approved, unclaimed organisation invitation was not found.');
+  const org=registryRows_('Organizations').find(o=>o.organizationId===app.organizationId&&o.status==='ACTIVE');if(!org)throw Error('Organisation workspace is not active.');
+  const invite=uid_().replace(/-/g,'').slice(0,12).toUpperCase(),salt=uid_(),now=new Date().toISOString();
+  registryUpdate_('OrganizationApplications','applicationId',app.applicationId,{ownerInviteHash:hash_(invite,salt),ownerInviteSalt:salt,ownerInviteExpiresAt:new Date(Date.now()+24*60*60*1000).toISOString()});
+  MailApp.sendEmail({to:app.email,subject:'Your cooperative administrator invitation',body:'Your organisation workspace is ready.\\nOrganisation code: '+org.organizationCode+'\\nOne-time administrator invitation code: '+invite+'\\nThis code expires in 24 hours.'});
+  registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'OWNER_INVITATION_RESENT',entityType:'Application',entityId:app.applicationId,detailsJson:JSON.stringify({organizationCode:org.organizationCode}),createdAt:now});
+  return {message:'A fresh administrator invitation has been emailed.'};
+}
+function claimOrganizationAdmin_(d){
+  const code=String(d.organizationCode||'').trim().toUpperCase(),invite=String(d.inviteCode||'').trim().toUpperCase(),name=String(d.fullName||'').trim(),password=String(d.password||''),email=String(d.email||'').trim().toLowerCase();
+  if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||password.length<12||!invite)throw Error('Enter your name, application email, invitation code and a password of at least 12 characters.');
+  const app=registryRows_('OrganizationApplications').find(a=>a.organizationCode===code&&a.status==='APPROVED'&&a.email===email&&!a.ownerInviteClaimedAt);
+  if(!app||new Date(app.ownerInviteExpiresAt).getTime()<=Date.now()||hash_(invite,app.ownerInviteSalt)!==app.ownerInviteHash)throw Error('The administrator invitation is invalid, expired or already used.');
+  const existing=rows_('Users').find(u=>String(u.email).toLowerCase()===email);if(existing)throw Error('An account with this email already exists in this organisation.');
+  const memberId=uid_(),userId=uid_(),salt=uid_(),now=new Date().toISOString();
+  add_('Members',{memberId,fullName:name,email,phone:'',status:'ACTIVE',joinedAt:now,approvalStatus:'APPROVED',approvedAt:now,approvedBy:'PLATFORM_INVITATION'});
+  add_('Users',{userId,memberId,email,passwordHash:hashPassword_(password,salt),passwordSalt:salt,passwordVersion:'ITERATED-SHA256-10000',status:'ACTIVE'});
+  const role=rows_('Roles').find(r=>r.roleName==='SUPER_ADMIN');if(!role)throw Error('Tenant administrator role is missing.');
+  add_('UserRoles',{userId,roleId:role.roleId,assignedBy:'PLATFORM_INVITATION',assignedAt:now,active:true});
+  audit_(userId,'ORGANIZATION_OWNER_ACTIVATED','User',userId,{}, {email,organizationCode:code});
+  registryUpdate_('OrganizationApplications','applicationId',app.applicationId,{ownerInviteClaimedAt:now});
+  return {message:'Organisation administrator account created. You can now sign in.',organizationCode:code};
+}
+
 function active_(v){return v===true||String(v).toLowerCase()==='true'||String(v)==='1';}
-function rows_(n){const id=PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Run setupDatabase() first.');const s=SpreadsheetApp.openById(id).getSheetByName(n);if(!s||s.getLastRow()<2)return[];const a=s.getDataRange().getValues(),h=a.shift();return a.filter(r=>r.some(v=>v!=='')).map(r=>h.reduce((o,k,i)=>(o[k]=r[i],o),{}));}
-function add_(n,o){const s=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName(n);if(!s)throw Error('Database sheet not found: '+n);const headers=s.getRange(1,1,1,s.getLastColumn()).getValues()[0].map(String);s.appendRow(headers.map(k=>o[k]===undefined?'':o[k]));}
-function update_(n,k,v,p){const s=SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('COOP_DB_ID')).getSheetByName(n),a=s.getDataRange().getValues(),h=a[0],c=h.indexOf(k);for(let i=1;i<a.length;i++)if(String(a[i][c])===String(v)){Object.keys(p).forEach(f=>{const j=h.indexOf(f);if(j>=0)s.getRange(i+1,j+1).setValue(p[f]);});return;}}
+function activeDatabaseId_(){const id=REQUEST_DB_ID||PropertiesService.getScriptProperties().getProperty('COOP_DB_ID');if(!id)throw Error('Database is not configured. Run setupDatabase() or activate an organisation first.');return id;}
+function rows_(n){const s=SpreadsheetApp.openById(activeDatabaseId_()).getSheetByName(n);if(!s||s.getLastRow()<2)return[];const a=s.getDataRange().getValues(),h=a.shift();return a.filter(r=>r.some(v=>v!=='')).map(r=>h.reduce((o,k,i)=>(o[k]=r[i],o),{}));}
+function add_(n,o){const s=SpreadsheetApp.openById(activeDatabaseId_()).getSheetByName(n);if(!s)throw Error('Database sheet not found: '+n);const headers=s.getRange(1,1,1,s.getLastColumn()).getValues()[0].map(String);s.appendRow(headers.map(k=>o[k]===undefined?'':o[k]));}
+function update_(n,k,v,p){const s=SpreadsheetApp.openById(activeDatabaseId_()).getSheetByName(n),a=s.getDataRange().getValues(),h=a[0],c=h.indexOf(k);for(let i=1;i<a.length;i++)if(String(a[i][c])===String(v)){Object.keys(p).forEach(f=>{const j=h.indexOf(f);if(j>=0)s.getRange(i+1,j+1).setValue(p[f]);});return;}}
 function audit_(actor,action,type,id,before,after){add_('AuditLog',{eventId:uid_(),actorId:actor,action,entityType:type,entityId:id,beforeJson:JSON.stringify(before),afterJson:JSON.stringify(after),createdAt:new Date().toISOString()});}
 function uid_(){return Utilities.getUuid();}function hash_(v,s){return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(s)+'|'+String(v)).map(b=>(b+256).toString(16).slice(-2)).join('');}
