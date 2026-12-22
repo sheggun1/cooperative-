@@ -21,6 +21,8 @@ function doPost(e){
       case 'platformListApplications': data=platformListApplications_(body.token); break;
       case 'platformReviewApplication': data=locked_(function(){return platformReviewApplication_(body.token,d);}); break;
       case 'platformResendOwnerInvite': data=locked_(function(){return platformResendOwnerInvite_(body.token,d);}); break;
+      case 'platformListOrganizations': data=platformListOrganizations_(body.token); break;
+      case 'platformSetOrganizationStatus': data=locked_(function(){return platformSetOrganizationStatus_(body.token,d);}); break;
       case 'login': data=login_(d); break;
        case 'requestPasswordReset': data=requestPasswordReset_(d); break;
        case 'completePasswordReset': data=completePasswordReset_(d); break;
@@ -749,7 +751,8 @@ function restoreDatabaseFromBackup(){
 const PLATFORM_TABLES={
   Organizations:['organizationId','organizationCode','name','databaseId','driveFolderId','ownerEmail','status','createdAt','approvedAt','approvedBy'],
   OrganizationApplications:['applicationId','organizationName','organizationType','contactName','email','phone','purpose','status','createdAt','reviewedAt','reviewedBy','decisionNote','organizationId','organizationCode','ownerInviteHash','ownerInviteSalt','ownerInviteExpiresAt','ownerInviteClaimedAt','provisioningDatabaseId','provisioningFolderId'],
-  PlatformAudit:['eventId','actorEmail','action','entityType','entityId','detailsJson','createdAt']
+  PlatformAudit:['eventId','actorEmail','action','entityType','entityId','detailsJson','createdAt'],
+  PlatformAdmins:['email','status','createdAt','createdBy']
 };
 function setupMultiOrganizationPlatform(){
   const props=PropertiesService.getScriptProperties();
@@ -765,6 +768,7 @@ function setupMultiOrganizationPlatform(){
   if(registryId)registry=SpreadsheetApp.openById(registryId);
   else {registry=SpreadsheetApp.create('Cooperative Platform Registry');registryId=registry.getId();props.setProperty('PLATFORM_DB_ID',registryId);}
   Object.keys(PLATFORM_TABLES).forEach(name=>ensureTable_(registry,name,PLATFORM_TABLES[name]));
+  if(!registryRows_('PlatformAdmins').some(x=>String(x.email).toLowerCase()===adminEmail))registryAdd_('PlatformAdmins',{email:adminEmail,status:'ACTIVE',createdAt:new Date().toISOString(),createdBy:'PLATFORM_SETUP'});
   const orgs=registryRows_('Organizations');
   if(!orgs.some(o=>o.databaseId===tenantId)){
     const code=String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001').trim().toUpperCase();
@@ -826,13 +830,37 @@ function applyOrganization_(d){
 }
 function platformAdmin_(token){
   const u=auth_(token),allowed=String(PropertiesService.getScriptProperties().getProperty('PLATFORM_ADMIN_EMAIL')||'').trim().toLowerCase();
-  if(!allowed||String(u.email).toLowerCase()!==allowed)throw Error('Only the configured platform administrator can perform this action.');
+  const grant=registryRows_('PlatformAdmins').find(x=>String(x.email).toLowerCase()===String(u.email).toLowerCase()&&x.status==='ACTIVE');
+  if(!allowed||String(u.email).toLowerCase()!==allowed||!grant)throw Error('Only an active platform administrator can perform this action.');
   requireRole_(u,['SUPER_ADMIN']);
   return u;
 }
 function platformListApplications_(token){
   platformAdmin_(token);
   return registryRows_('OrganizationApplications').slice(-200).reverse().map(a=>({applicationId:a.applicationId,organizationName:a.organizationName,organizationType:a.organizationType,contactName:a.contactName,email:a.email,phone:a.phone,purpose:a.purpose,status:a.status,createdAt:a.createdAt,organizationCode:a.organizationCode||'',ownerInviteClaimedAt:a.ownerInviteClaimedAt||''}));
+}
+function platformListOrganizations_(token){
+  platformAdmin_(token);
+  return registryRows_('Organizations').slice(-300).reverse().map(o=>({organizationId:o.organizationId,organizationCode:o.organizationCode,name:o.name,ownerEmail:o.ownerEmail,status:o.status,createdAt:o.createdAt,approvedAt:o.approvedAt}));
+}
+function platformSetOrganizationStatus_(token,d){
+  const actor=platformAdmin_(token),org=registryRows_('Organizations').find(o=>o.organizationId===String(d.organizationId||''));
+  if(!org)throw Error('Organisation not found.');
+  const status=String(d.status||'').toUpperCase();
+  if(!['ACTIVE','SUSPENDED','ARCHIVED'].includes(status))throw Error('Choose ACTIVE, SUSPENDED or ARCHIVED.');
+  if(org.status===status)return {message:'Organisation already has that status.'};
+  if(status==='ARCHIVED'&&org.status==='ACTIVE')throw Error('Suspend the organisation before archiving it.');
+  registryUpdate_('Organizations','organizationId',org.organizationId,{status});
+  if(status!=='ACTIVE'&&org.databaseId){
+    const sh=SpreadsheetApp.openById(org.databaseId).getSheetByName('Sessions');
+    if(sh&&sh.getLastRow()>1){
+      const values=sh.getDataRange().getValues(),headers=values[0],revoked=headers.indexOf('revokedAt');
+      if(revoked>=0)for(let i=1;i<values.length;i++)if(!values[i][revoked])sh.getRange(i+1,revoked+1).setValue(new Date().toISOString());
+    }
+  }
+  const now=new Date().toISOString();
+  registryAdd_('PlatformAudit',{eventId:uid_(),actorEmail:actor.email,action:'ORGANIZATION_STATUS_CHANGED',entityType:'Organization',entityId:org.organizationId,detailsJson:JSON.stringify({from:org.status,to:status}),createdAt:now});
+  return {message:'Organisation '+org.organizationCode+' is now '+status+'.'};
 }
 function createTenantDatabase_(organizationName,applicationId){
   let app=registryRows_('OrganizationApplications').find(x=>x.applicationId===applicationId);
