@@ -12,15 +12,15 @@ function doPost(e){
     const body=JSON.parse(e&&e.postData&&e.postData.contents||'{}'), d=body.data||{};
     let data;
     if(body.action==='applyOrganization'){
-      data=applyOrganization_(d);
+      data=locked_(function(){return applyOrganization_(d);});
       return out({ok:true,data});
     }
     REQUEST_DB_ID=resolveOrganizationDatabase_(String(body.organizationCode||d.organizationCode||''));
     switch(body.action){
-      case 'claimOrganizationAdmin': data=claimOrganizationAdmin_(d); break;
+      case 'claimOrganizationAdmin': data=locked_(function(){return claimOrganizationAdmin_(d);}); break;
       case 'platformListApplications': data=platformListApplications_(body.token); break;
-      case 'platformReviewApplication': data=platformReviewApplication_(body.token,d); break;
-      case 'platformResendOwnerInvite': data=platformResendOwnerInvite_(body.token,d); break;
+      case 'platformReviewApplication': data=locked_(function(){return platformReviewApplication_(body.token,d);}); break;
+      case 'platformResendOwnerInvite': data=locked_(function(){return platformResendOwnerInvite_(body.token,d);}); break;
       case 'login': data=login_(d); break;
        case 'requestPasswordReset': data=requestPasswordReset_(d); break;
        case 'completePasswordReset': data=completePasswordReset_(d); break;
@@ -544,8 +544,9 @@ function approveLedgerTransfer_(token,d){return locked_(function(){
 function backupDatabase_(){
   const id=activeDatabaseId_();
   const stamp=Utilities.formatDate(new Date(),Session.getScriptTimeZone(),'yyyy-MM-dd_HH-mm');
-  const copy=DriveApp.getFileById(id).makeCopy('Staff Cooperative Backup '+stamp);
-  audit_('SYSTEM','DATABASE_BACKUP_CREATED','DriveFile',copy.getId(),{}, {name:copy.getName()});
+  const org=registryRows_('Organizations').find(o=>o.databaseId===id&&o.status==='ACTIVE');
+  const copy=org&&org.driveFolderId?DriveApp.getFileById(id).makeCopy((org.name||'Cooperative')+' Backup '+stamp,DriveApp.getFolderById(org.driveFolderId)):DriveApp.getFileById(id).makeCopy('Staff Cooperative Backup '+stamp);
+  audit_('SYSTEM','DATABASE_BACKUP_CREATED','DriveFile',copy.getId(),{}, {name:copy.getName(),organizationId:org?org.organizationId:''});
   return {fileId:copy.getId(),name:copy.getName()};
 }
 function createBackup_(token){const u=auth_(token);requireRole_(u,['SUPER_ADMIN']);const r=backupDatabase_();return {message:'Database backup created in Google Drive: '+r.name};}
@@ -767,7 +768,9 @@ function setupMultiOrganizationPlatform(){
   if(!orgs.some(o=>o.databaseId===tenantId)){
     const code=String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001').trim().toUpperCase();
     const name=String(props.getProperty('INITIAL_ORGANIZATION_NAME')||'Existing Cooperative').trim();
-    registryAdd_('Organizations',{organizationId:uid_(),organizationCode:code,name,databaseId:tenantId,driveFolderId:'',ownerEmail:adminEmail,status:'ACTIVE',createdAt:new Date().toISOString(),approvedAt:new Date().toISOString(),approvedBy:'PLATFORM_SETUP'});
+    const folder=DriveApp.createFolder(name+' Cooperative Files');
+    DriveApp.getFileById(tenantId).moveTo(folder);
+    registryAdd_('Organizations',{organizationId:uid_(),organizationCode:code,name,databaseId:tenantId,driveFolderId:folder.getId(),ownerEmail:adminEmail,status:'ACTIVE',createdAt:new Date().toISOString(),approvedAt:new Date().toISOString(),approvedBy:'PLATFORM_SETUP'});
   }
   Logger.log('Multi-organisation platform registry ready: '+registry.getUrl());
   Logger.log('Initial organisation code: '+String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001'));
@@ -820,6 +823,7 @@ function applyOrganization_(d){
 function platformAdmin_(token){
   const u=auth_(token),allowed=String(PropertiesService.getScriptProperties().getProperty('PLATFORM_ADMIN_EMAIL')||'').trim().toLowerCase();
   if(!allowed||String(u.email).toLowerCase()!==allowed)throw Error('Only the configured platform administrator can perform this action.');
+  requireRole_(u,['SUPER_ADMIN']);
   return u;
 }
 function platformListApplications_(token){
