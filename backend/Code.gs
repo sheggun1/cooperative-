@@ -849,6 +849,7 @@ function platformSetOrganizationStatus_(token,d){
   const status=String(d.status||'').toUpperCase();
   if(!['ACTIVE','SUSPENDED','ARCHIVED'].includes(status))throw Error('Choose ACTIVE, SUSPENDED or ARCHIVED.');
   if(org.status===status)return {message:'Organisation already has that status.'};
+  if(org.status==='ARCHIVED'&&status!=='ARCHIVED')throw Error('An archived organisation cannot be reactivated.');
   if(status==='ARCHIVED'&&org.status==='ACTIVE')throw Error('Suspend the organisation before archiving it.');
   registryUpdate_('Organizations','organizationId',org.organizationId,{status});
   if(status!=='ACTIVE'&&org.databaseId){
