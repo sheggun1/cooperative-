@@ -1,0 +1,25 @@
+name: Validate cooperative frontend
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check assets/js/config.js
+          node --check assets/js/app.js
+          node --check service-worker.js
+          node --check tests/security-contract.test.js
+          node --check tests/gas-mock.test.js
+          node --check tests/frontend-contract.test.js
+          cp backend/Code.gs /tmp/cooperative-backend.js
+          node --check /tmp/cooperative-backend.js
+          node --test tests/security-contract.test.js tests/gas-mock.test.js tests/frontend-contract.test.js
