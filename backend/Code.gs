@@ -770,6 +770,7 @@ function setupMultiOrganizationPlatform(){
     const code=String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001').trim().toUpperCase();
     if(!/^[A-Z0-9-]{4,24}$/.test(code))throw Error('INITIAL_ORGANIZATION_CODE must be 4 to 24 letters, numbers or hyphens.');
     const name=String(props.getProperty('INITIAL_ORGANIZATION_NAME')||'Existing Cooperative').trim();
+    if(registryRows_('Organizations').some(o=>String(o.organizationCode).toUpperCase()===code))throw Error('INITIAL_ORGANIZATION_CODE is already assigned to another organisation. Choose a unique code.');
     const folder=DriveApp.createFolder(name+' Cooperative Files');
     DriveApp.getFileById(tenantId).moveTo(folder);
     registryAdd_('Organizations',{organizationId:uid_(),organizationCode:code,name,databaseId:tenantId,driveFolderId:folder.getId(),ownerEmail:adminEmail,status:'ACTIVE',createdAt:new Date().toISOString(),approvedAt:new Date().toISOString(),approvedBy:'PLATFORM_SETUP'});
