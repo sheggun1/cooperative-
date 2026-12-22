@@ -735,6 +735,7 @@ function restoreDatabaseFromBackup(){
   const snapshot=backupDatabase_();
   audit_('SCRIPT_OWNER','DATABASE_RESTORE_STARTED','DriveFile',backupId,{activeDatabaseId:currentId},{preRestoreSnapshot:snapshot.fileId});
   props.setProperty('COOP_DB_ID',backupId);
+  try{const org=registryRows_('Organizations').find(o=>o.databaseId===currentId);if(org)registryUpdate_('Organizations','organizationId',org.organizationId,{databaseId:backupId});}catch(registryError){throw Error('Backup restored in script settings, but the organisation registry could not be updated. Contact the platform administrator before using the portal.');}
   audit_('SCRIPT_OWNER','DATABASE_RESTORED','DriveFile',backupId,{activeDatabaseId:currentId},{restoredAt:new Date().toISOString(),preRestoreSnapshot:snapshot.fileId});
   props.deleteProperty('RESTORE_BACKUP_FILE_ID');
   return 'Database restored from the selected backup. A pre-restore snapshot was saved in Drive: '+snapshot.name;
@@ -767,6 +768,7 @@ function setupMultiOrganizationPlatform(){
   const orgs=registryRows_('Organizations');
   if(!orgs.some(o=>o.databaseId===tenantId)){
     const code=String(props.getProperty('INITIAL_ORGANIZATION_CODE')||'COOP001').trim().toUpperCase();
+    if(!/^[A-Z0-9-]{4,24}$/.test(code))throw Error('INITIAL_ORGANIZATION_CODE must be 4 to 24 letters, numbers or hyphens.');
     const name=String(props.getProperty('INITIAL_ORGANIZATION_NAME')||'Existing Cooperative').trim();
     const folder=DriveApp.createFolder(name+' Cooperative Files');
     DriveApp.getFileById(tenantId).moveTo(folder);
