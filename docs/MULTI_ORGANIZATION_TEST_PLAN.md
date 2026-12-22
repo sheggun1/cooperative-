@@ -25,6 +25,9 @@
 - [ ] Sign back in to Organisation A and confirm its queued request can sync only to Organisation A.
 - [ ] Create a manual backup from each organisation and confirm each backup is in that organisation's Drive folder.
 - [ ] Confirm additional organisations cannot enable the legacy global scheduled-backup or loan-reminder triggers.
+- [ ] Suspend a test organisation and confirm all its existing sessions are revoked and new sign-ins are blocked.
+- [ ] Reactivate the suspended test organisation and confirm it can sign in again.
+- [ ] Archive a suspended test organisation and confirm it cannot be reactivated.
 - [ ] Confirm a tenant administrator cannot list or review platform applications unless they are the configured platform administrator and hold SUPER_ADMIN in the initial organisation.
 
 ## Recovery tests
