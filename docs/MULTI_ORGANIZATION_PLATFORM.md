@@ -72,5 +72,27 @@ Phase 7 — Preview deployment and controlled pilot: use test organizations and 
 - Existing cooperative records, balances, permissions, workflows, and backups remain correct after migration.
 - No production branch or deployment changes occur until the owner explicitly approves.
 
-## Current status
-Architecture baseline only. This document does not claim that multi-tenancy has been implemented or that the current single-organization backend is safe for multiple organizations yet. Implementation must proceed through the phases above, with cross-tenant security tests before any live use.
+## Implementation status (development branch only)
+
+Implemented in `feature/multi-organization-platform`:
+- Central registry spreadsheet with `Organizations`, `OrganizationApplications`, and `PlatformAudit` tables.
+- One-time bootstrap function `setupMultiOrganizationPlatform()` registers the existing `COOP_DB_ID` as the first organisation (default code `COOP001`) and creates a Drive folder for it.
+- Public organisation application form and throttled application endpoint.
+- Platform approval/rejection flow, separate tenant spreadsheet and Drive folder provisioning, and a 24-hour one-time owner invitation.
+- Resumable provisioning state and repeatable role/ledger seeding.
+- Owner activation creates the first organisation-scoped SUPER_ADMIN in that tenant.
+- Login, Google sign-in, registration, password reset, and all ordinary API actions now resolve the organisation code server-side before tenant data helpers run.
+- Tenant data helpers use an invocation-scoped database ID rather than changing a Script Property for each request.
+- Offline queue records carry their originating organisation code; sync only replays requests into that same organisation.
+- Manual database backups are placed in the relevant organisation Drive folder.
+- Automatic backup and loan-reminder scheduling is explicitly blocked for additional organisations until tenant-specific triggers are implemented.
+
+Not yet complete or not yet live-verified:
+- Platform administration currently uses the configured platform administrator email plus an active SUPER_ADMIN role in the initial organisation; a fully separate platform identity/role service is still needed.
+- Global identity linking across multiple organisations is not implemented. Accounts and Google subject links are tenant-scoped, so a person may have separate accounts in separate organisations.
+- Organisation suspend/reactivate/archive controls, organisation branding/settings screens, and a full platform organisation directory are not yet implemented.
+- Receipt/evidence file storage and any other future Drive operations must be audited to ensure they always use the active organisation folder.
+- Apps Script runtime integration, Google email invitation delivery, real multi-tenant financial workflows, concurrency, and cross-tenant denial tests have not yet been executed against live test spreadsheets.
+- Existing production data has not been migrated or modified by this development work. No deployment, merge, or production change has occurred.
+
+**Do not deploy this branch to the live Apps Script project yet.** First take and verify a backup, create a separate test Apps Script project/registry, run the test plan in `MULTI_ORGANIZATION_TEST_PLAN.md`, and verify that all cross-tenant tests pass. The code has passed JavaScript syntax and static structure checks only; this is not a security certification.
