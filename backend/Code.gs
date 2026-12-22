@@ -99,7 +99,9 @@ function resetSuperAdminPassword(){
 }
 function login_(d){
   const email=String(d.email||'').trim().toLowerCase(),pw=String(d.password||''),cache=CacheService.getScriptCache(),key='login-fail:'+hash_(email,'login');
-  const attempts=Number(cache.get(key)||0);if(attempts>=8)throw Error('Too many unsuccessful sign-in attempts. Please wait 15 minutes and try again.');
+  // The named Super Admin receives a higher allowance; all other accounts keep the standard limit.
+  const maxAttempts=email==='sheggun4@gmail.com'?20:8;
+  const attempts=Number(cache.get(key)||0);if(attempts>=maxAttempts)throw Error('Too many unsuccessful sign-in attempts. Please wait 15 minutes and try again.');
   const u=rows_('Users').find(x=>x.email===email);
   if(!u||!u.passwordSalt||!verifyPassword_(pw,u)){cache.put(key,String(attempts+1),900);throw Error('Invalid email or password.');}
    if(u.passwordVersion!=='ITERATED-SHA256-10000'){const upgradedSalt=uid_();update_('Users','userId',u.userId,{passwordHash:hashPassword_(pw,upgradedSalt),passwordSalt:upgradedSalt,passwordVersion:'ITERATED-SHA256-10000'});}
