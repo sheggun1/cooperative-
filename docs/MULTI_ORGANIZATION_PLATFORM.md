@@ -75,10 +75,10 @@ Phase 7 — Preview deployment and controlled pilot: use test organizations and 
 ## Implementation status (development branch only)
 
 Implemented in `feature/multi-organization-platform`:
-- Central registry spreadsheet with `Organizations`, `OrganizationApplications`, and `PlatformAudit` tables.
+- Central registry spreadsheet with `Organizations`, `OrganizationApplications`, `PlatformAudit`, and `PlatformAdmins` tables.
 - One-time bootstrap function `setupMultiOrganizationPlatform()` registers the existing `COOP_DB_ID` as the first organisation (default code `COOP001`) and creates a Drive folder for it.
 - Public organisation application form and throttled application endpoint.
-- Platform approval/rejection flow, separate tenant spreadsheet and Drive folder provisioning, and a 24-hour one-time owner invitation.
+- Platform approval/rejection flow, a read-only organisation directory with suspend/reactivate/archive controls, separate tenant spreadsheet and Drive folder provisioning, and a 24-hour one-time owner invitation.
 - Resumable provisioning state and repeatable role/ledger seeding.
 - Owner activation creates the first organisation-scoped SUPER_ADMIN in that tenant.
 - Login, Google sign-in, registration, password reset, and all ordinary API actions now resolve the organisation code server-side before tenant data helpers run.
@@ -95,4 +95,4 @@ Not yet complete or not yet live-verified:
 - Apps Script runtime integration, Google email invitation delivery, real multi-tenant financial workflows, concurrency, and cross-tenant denial tests have not yet been executed against live test spreadsheets.
 - Existing production data has not been migrated or modified by this development work. No deployment, merge, or production change has occurred.
 
-**Do not deploy this branch to the live Apps Script project yet.** First take and verify a backup, create a separate test Apps Script project/registry, run the test plan in `MULTI_ORGANIZATION_TEST_PLAN.md`, and verify that all cross-tenant tests pass. The code has passed JavaScript syntax and static structure checks only; this is not a security certification.
+**Do not deploy this branch to the live Apps Script project yet.** First take and verify a backup, create a separate test Apps Script project/registry, run the test plan in `MULTI_ORGANIZATION_TEST_PLAN.md`, and verify that all cross-tenant tests pass. The code has passed JavaScript syntax checks, static structure checks, and mocked tenant-routing helper tests only; this is not a security certification.
